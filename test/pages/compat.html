@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-tw">
+<head>
+    <meta charset="UTF-8" />
+    <title>w-smptable-vue compat host</title>
+    <script src="../../node_modules/vue/dist/vue.js"></script>
+    <script src="../../node_modules/w-aggrid-vue/dist/w-aggrid-vue.umd.js"></script>
+    <script src="../../dist/w-smptable-vue.umd.js"></script>
+    <script src="./hostData.js"></script>
+    <style>
+        body { margin: 0; padding: 10px; font-family: Arial, 'Microsoft JhengHei', sans-serif; }
+        .box { width: 760px; margin-bottom: 12px; }
+    </style>
+</head>
+<body>
+    <!--
+        相容性宿主頁: 同一份 opt(各自一份副本)同時給 w-aggrid-vue 2.1.87 與 w-smptable-vue, 供測試端比對 getNowData、getDisplayData、getDisplayDataKeys 與點擊表頭後之列序
+        查詢字串: n=列數(預設 300)、p=預設組(basic、methods、auto、hide)
+        資料: hostData.genRows 再混入 keys 以外之鍵(extra)、缺鍵(name)、字串數字(cnt)、undefined(note), 驗取值、過濾與預設比較之邊角
+    -->
+    <div id="app"></div>
+    <script>
+        Vue.component('w-aggrid-vue', window['w-aggrid-vue'])
+        Vue.component('w-smptable-vue', window['w-smptable-vue'])
+        let q = new URLSearchParams(location.search)
+        let n = q.has('n') ? parseInt(q.get('n'), 10) : 300
+        let p = q.get('p') || 'basic'
+
+        function genCompatRows(n) {
+            let rs = window.hostData.genRows(n)
+            for (let i = 0; i < rs.length; i++) {
+                let r = rs[i]
+                if (i % 7 === 0) {
+                    r.extra = 'E' + i
+                }
+                if (i % 11 === 0) {
+                    delete r.name
+                }
+                if (i % 13 === 0) {
+                    r.cnt = String(r.cnt)
+                }
+                if (i % 17 === 0) {
+                    r.note = undefined
+                }
+            }
+            return rs
+        }
+
+        function genOpt() {
+            let opt = {
+                keys: window.hostData.KEYS.slice(),
+                kpHead: Object.assign({}, window.hostData.HEADS),
+                rows: genCompatRows(n),
+            }
+            if (p === 'methods') {
+                opt.kpHeadSortMethod = {
+                    ip: function(a, b) {
+                        return Number(String(a).split('.').pop()) - Number(String(b).split('.').pop())
+                    },
+                    name: 'auto',
+                }
+            }
+            if (p === 'auto') {
+                opt.defHeadSortMethod = 'auto'
+            }
+            if (p === 'hide') {
+                opt.kpHeadHide = { ip: true }
+            }
+            return opt
+        }
+
+        window.__vm = new Vue({
+            el: '#app',
+            template: '<div>'
+                + '<input id="flt" v-model="filterall" placeholder="filter" />'
+                + '<div class="box"><w-aggrid-vue ref="a" :opt="optA" :filterall="filterall" :height="300"></w-aggrid-vue></div>'
+                + '<div class="box"><w-smptable-vue ref="s" id="t" :opt="optS" :filterall="filterall" :height="300"></w-smptable-vue></div>'
+                + '</div>',
+            data: {
+                optA: genOpt(),
+                optS: genOpt(),
+                filterall: '',
+            },
+        })
+    </script>
+</body>
+</html>

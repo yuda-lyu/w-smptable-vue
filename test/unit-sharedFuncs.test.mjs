@@ -1,0 +1,171 @@
+//與 w-aggrid-vue 重複之 4 個函數(cvCellText、pickRowsByKeys、autoComparator、filterRowsByAll)之接線守門測試(原始碼掃描, AST)
+//spec: 規則帳本 R14: 4 個函數之擁有者為 w-component-vue(src/js/<名>.mjs, 以 default 匯出), 本套件以深層匯入取用, 不得另有本地實作; w-component-vue 列於 dependencies
+//各函數之行為由 w-component-vue 之測試擁有; 經本套件公開行為驗到者見 unit-viewCore VC10、unit-sortCore SC4/SC5、e2e-empty EM2/EM4/EM5、e2e-compat
+import fs from 'fs'
+import path from 'path'
+import assert from 'assert'
+import { parseCode, parseFile, walkAll, findNameRefs, findCalls } from './tools/scanSrc.mjs'
+
+
+let DIR = path.resolve('src/components')
+let NAMES = ['cvCellText', 'pickRowsByKeys', 'autoComparator', 'filterRowsByAll']
+let SRC = (name) => `w-component-vue/src/js/${name}.mjs`
+
+
+function listFiles() {
+    return fs.readdirSync(DIR).filter((f) => /\.(mjs|vue)$/.test(f)).sort()
+}
+
+
+//importsOf, 各 ImportDeclaration 之 { source, kind, imported, local }(kind: default、named、namespace)
+function importsOf(p) {
+    let rs = []
+    for (let n of p.ast.body) {
+        if (n.type !== 'ImportDeclaration') {
+            continue
+        }
+        for (let s of n.specifiers) {
+            let kind = s.type === 'ImportDefaultSpecifier' ? 'default' : (s.type === 'ImportNamespaceSpecifier' ? 'namespace' : 'named')
+            let imported = kind === 'named' ? (s.imported.name || s.imported.value) : null
+            rs.push({ source: n.source.value, kind, imported, local: s.local.name })
+        }
+    }
+    return rs
+}
+
+
+//localDefsOf, 以 NAMES 為名之本地定義: 函數宣告、變數宣告、類別宣告、物件之方法或屬性(值為函數)
+function localDefsOf(p) {
+    let rs = []
+    walkAll(p, (n) => {
+        if ((n.type === 'FunctionDeclaration' || n.type === 'ClassDeclaration') && n.id && NAMES.includes(n.id.name)) {
+            rs.push(`${n.type}:${n.id.name}`)
+        }
+        if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier' && NAMES.includes(n.id.name)) {
+            rs.push(`VariableDeclarator:${n.id.name}`)
+        }
+        if (n.type === 'Property' && !n.computed && n.key && n.key.type === 'Identifier' && NAMES.includes(n.key.name) && n.value && /Function/.test(n.value.type)) {
+            rs.push(`Property:${n.key.name}`)
+        }
+        if (n.type === 'AssignmentExpression' && n.left.type === 'Identifier' && NAMES.includes(n.left.name)) {
+            rs.push(`Assignment:${n.left.name}`)
+        }
+    })
+    return rs.sort()
+}
+
+
+//sharedImportsOf, 4 個函數之匯入(依函數名之 local 或 imported 判定)
+function sharedImportsOf(p) {
+    return importsOf(p).filter((m) => NAMES.includes(m.local) || NAMES.includes(m.imported) || /w-component-vue/.test(m.source))
+}
+
+
+describe('unit-sharedFuncs', function() {
+
+    it('SF0 掃描器自測: 本地定義之各寫法與錯誤之匯入形式皆抓得到', function() {
+        //已知正例: 函數宣告、變數(箭頭函數)、類別、物件方法、重新指定; 匯入: 具名匯入、自本地檔匯入、命名空間匯入
+        let defs = (code, fp = 'x.mjs') => localDefsOf(parseCode(code, fp))
+        assert.deepStrictEqual(defs('function cvCellText(v) { return v }'), ['FunctionDeclaration:cvCellText'])
+        assert.deepStrictEqual(defs('let pickRowsByKeys = (r) => r'), ['VariableDeclarator:pickRowsByKeys'])
+        assert.deepStrictEqual(defs('class autoComparator {}'), ['ClassDeclaration:autoComparator'])
+        assert.deepStrictEqual(defs('let o = { filterRowsByAll(r) { return r } }'), ['Property:filterRowsByAll'])
+        assert.deepStrictEqual(defs('let o = { filterRowsByAll: function(r) { return r } }'), ['Property:filterRowsByAll'])
+        assert.deepStrictEqual(defs('import cvCellText from \'a\'\ncvCellText = null'), ['Assignment:cvCellText'])
+        assert.deepStrictEqual(defs('<script>\nexport default { methods: { pickRowsByKeys() {} } }\n</script>\n', 'x.vue'), ['Property:pickRowsByKeys'])
+        //負例: 呼叫、屬性鍵非函數、字串與註解不誤抓
+        assert.deepStrictEqual(defs('cvCellText(1)\nlet o = { cvCellText: 1 }\n// function autoComparator() {}\nlet s = \'function filterRowsByAll() {}\''), [])
+        //匯入之形式
+        let imp = (code) => sharedImportsOf(parseCode(code, 'y.mjs'))
+        assert.deepStrictEqual(imp('import { cvCellText } from \'w-component-vue\''), [{ source: 'w-component-vue', kind: 'named', imported: 'cvCellText', local: 'cvCellText' }])
+        assert.deepStrictEqual(imp('import cvCellText from \'./viewCore.mjs\''), [{ source: './viewCore.mjs', kind: 'default', imported: null, local: 'cvCellText' }])
+        assert.deepStrictEqual(imp('import * as wc from \'w-component-vue\''), [{ source: 'w-component-vue', kind: 'namespace', imported: null, local: 'wc' }])
+    })
+
+    it('SF1 4 個函數皆由 w-component-vue/src/js/<名>.mjs 以 default 匯入, 站點全集: viewCore 1、sortCore 1、WSmptableVue.vue 2', function() {
+        //spec: R14 擁有者為 w-component-vue; 深層匯入其 src/js 之單一函數檔(不經主入口, 依 w-component-vue 之說明只打包用到者)
+        let got = {}
+        for (let f of listFiles()) {
+            got[f] = sharedImportsOf(parseFile(path.join(DIR, f)))
+        }
+        let d = (name) => ({ source: SRC(name), kind: 'default', imported: null, local: name })
+        assert.deepStrictEqual(got, {
+            'WSmptableVue.vue': [d('filterRowsByAll'), d('pickRowsByKeys')],
+            'getLangText.mjs': [],
+            'normalizeOpt.mjs': [],
+            'sortCore.mjs': [d('autoComparator')],
+            'viewCore.mjs': [d('cvCellText')],
+        })
+    })
+
+    it('SF2 src 內無 4 個函數之本地實作; 本地模組不再匯出它們', function() {
+        //spec: R14 不得另有本地實作(單一實作, 擁有者 w-component-vue)
+        for (let f of listFiles()) {
+            assert.deepStrictEqual(localDefsOf(parseFile(path.join(DIR, f))), [], f)
+        }
+        //匯出: 以 ExportNamedDeclaration 之 specifiers 判定
+        for (let f of ['viewCore.mjs', 'sortCore.mjs']) {
+            let p = parseFile(path.join(DIR, f))
+            let ex = []
+            for (let n of p.ast.body) {
+                if (n.type === 'ExportNamedDeclaration') {
+                    for (let s of n.specifiers) {
+                        ex.push(s.exported.name)
+                    }
+                }
+            }
+            assert.ok(ex.length > 0, f)
+            assert.deepStrictEqual(ex.filter((x) => NAMES.includes(x)), [], f)
+        }
+    })
+
+    it('SF3 呼叫站點: cvCellText 於 getCellInfo 2 處; filterRowsByAll 1 處(過濾); pickRowsByKeys 2 處(getNowData、getDisplayData); autoComparator 由 getComparator 回傳 1 處', function() {
+        //spec: 接線全集(role: 同一函數套到 N 個呼叫點須逐點列舉); 每點之公開行為另由 VC10、EM2/EM4/EM5、SC4/SC5 驗
+        let pv = parseFile(path.join(DIR, 'WSmptableVue.vue'))
+        let pvc = parseFile(path.join(DIR, 'viewCore.mjs'))
+        let psc = parseFile(path.join(DIR, 'sortCore.mjs'))
+        assert.strictEqual(findCalls(pvc, 'cvCellText').length, 2)
+        assert.strictEqual(findCalls(pv, 'filterRowsByAll').length, 1)
+        let picks = findCalls(pv, 'pickRowsByKeys')
+        assert.strictEqual(picks.length, 2)
+        //所在之方法: getNowData、getDisplayData
+        let owners = []
+        walkAll(pv, (n) => {
+            if (n.type === 'Property' && n.key && ['getNowData', 'getDisplayData'].includes(n.key.name)) {
+                for (let c of picks) {
+                    if (c.range[0] > n.range[0] && c.range[1] < n.range[1]) {
+                        owners.push(n.key.name)
+                    }
+                }
+            }
+        })
+        assert.deepStrictEqual(owners.sort(), ['getDisplayData', 'getNowData'])
+        //autoComparator: import 1 + return 1, 無呼叫
+        assert.deepStrictEqual(findNameRefs(psc, 'autoComparator').length, 2)
+        assert.strictEqual(findCalls(psc, 'autoComparator').length, 0)
+        let rets = []
+        walkAll(psc, (n) => {
+            if (n.type === 'ReturnStatement' && n.argument && n.argument.type === 'Identifier' && n.argument.name === 'autoComparator') {
+                rets.push(n)
+            }
+        })
+        assert.strictEqual(rets.length, 1)
+    })
+
+    it('SF4 package.json 之 dependencies 列 w-component-vue(^ 範圍), 已安裝版具 4 個 src/js 檔且皆為 default 匯出之函數', async function() {
+        //spec: 「使 w-smptable-vue 須依賴 w-component-vue」(使用者 2026-12-16 裁示); 4 個函數檔以 default 匯出
+        let pkg = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8'))
+        assert.ok(/^\^\d+\.\d+\.\d+$/.test(pkg.dependencies['w-component-vue']), pkg.dependencies['w-component-vue'])
+        assert.strictEqual(pkg.devDependencies['w-component-vue'], undefined)
+        let inst = JSON.parse(fs.readFileSync(path.resolve('node_modules/w-component-vue/package.json'), 'utf8')).version
+        let [M, m, pt] = pkg.dependencies['w-component-vue'].slice(1).split('.').map(Number)
+        let [iM, im, ipt] = inst.split('.').map(Number)
+        assert.ok(iM === M && (im > m || (im === m && ipt >= pt)), `已安裝 ${inst} 不滿足 ${pkg.dependencies['w-component-vue']}`)
+        for (let name of NAMES) {
+            let mod = await import(SRC(name))
+            assert.strictEqual(typeof mod.default, 'function', name)
+            assert.strictEqual(mod.default.name, name, name)
+        }
+    })
+
+})

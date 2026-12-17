@@ -1,0 +1,34 @@
+.DS_Store
+node_modules
+test-action
+test-html
+/dist-app
+/test/_tmp
+/testPending
+
+# local env files
+.env
+.env.local
+.env.*.local
+
+# Log files
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Editor directories and files
+.idea
+.vscode
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# agent
+CLAUDE*.md
+AGENTS*.md
+.claude
+.opencode
+.agents
+tmp

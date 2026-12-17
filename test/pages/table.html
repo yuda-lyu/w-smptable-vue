@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="zh-tw">
+<head>
+    <meta charset="UTF-8" />
+    <title>w-smptable-vue host</title>
+    <script src="../../node_modules/vue/dist/vue.js"></script>
+    <script src="../../dist/w-smptable-vue.umd.js"></script>
+    <script src="./hostData.js"></script>
+    <style>
+        body { margin: 0; padding: 10px; font-family: Arial, 'Microsoft JhengHei', sans-serif; }
+        #flt { margin-bottom: 6px; }
+    </style>
+</head>
+<body>
+    <!--
+        e2e 宿主頁: 以查詢字串選定設定(setup), 表格之操作一律由測試端以真滑鼠鍵盤進行
+        查詢字串:
+          n=列數(預設 5000)、rh=opt.rowHeight(未給則不設)、buf=opt.rowBuffer(未給則不設)、h=元件 height(預設 400; 數字或 CSS 字串; none 為不給)、w=元件寬 px(預設 700)
+          p=預設組(basic、events、sortcfg、sortinit、format、widths、style、hide、empty、locale、methods、invalid、warns、throw、protokey)、slot=cell|head|both
+          af=1 → opt.autoFitColumn 為 true; log=fun → opt.funLog 記錄至 window.__logs; log=getter → 同 fun, 另以存取器給予並計讀取次數於 window.__flReads; log=detail → opt.logDetail 為 true
+          dbg=1 → opt.debug 為 true(無效值之提示); ph=父層定高 px(元件包於該高度之 div 內且元件根元素為 height:100%; 未給則元件根元素無定高)
+        window.__ev: 事件回呼之紀錄; window.__tShown: 自建立 Vue 實例至元件 state 為 shown 後第一個 animation frame 之毫秒數
+        資料: 各列之 id、ip、name 逐列相異(看值即知來自哪一列); cnt、note 有重複(驗穩定排序); 最末列之 note 為最長文字(驗欄寬依全部列量測)
+    -->
+    <div id="app"></div>
+    <script>
+        Vue.component('w-smptable-vue', window['w-smptable-vue'])
+        let q = new URLSearchParams(location.search)
+        let n = q.has('n') ? parseInt(q.get('n'), 10) : 5000
+        let p = q.get('p') || 'basic'
+        let slot = q.get('slot') || ''
+        let W = q.has('w') ? parseInt(q.get('w'), 10) : 700
+        let H = q.has('h') ? (isNaN(Number(q.get('h'))) ? q.get('h') : Number(q.get('h'))) : 400
+        if (q.get('h') === 'none') {
+            H = undefined //不給 height(用元件預設)
+        }
+
+        //genRows, 確定性之合成資料(定義於 hostData.js, 與測試端共用)
+        let genRows = window.hostData.genRows
+
+        window.__ev = []
+        let rec = function(type) {
+            return function(key, row) {
+                window.__ev.push({ type: type, key: key, id: row ? row.id : null, argc: arguments.length })
+            }
+        }
+
+        let opt = {
+            keys: window.hostData.KEYS.slice(),
+            kpHead: Object.assign({}, window.hostData.HEADS),
+            rows: genRows(n),
+        }
+        if (q.has('rh')) {
+            opt.rowHeight = isNaN(Number(q.get('rh'))) ? q.get('rh') : Number(q.get('rh'))
+        }
+        if (q.has('buf')) {
+            opt.rowBuffer = Number(q.get('buf'))
+        }
+        if (q.get('af') === '1') {
+            opt.autoFitColumn = true
+        }
+        if (p === 'events') {
+            opt.cellClick = rec('cellClick')
+            opt.rowClick = rec('rowClick')
+            opt.cellDbClick = rec('cellDbClick')
+            opt.rowDbClick = rec('rowDbClick')
+            opt.cellMouseEnter = rec('cellMouseEnter')
+            opt.cellMouseLeave = rec('cellMouseLeave')
+            opt.rowMouseEnter = rec('rowMouseEnter')
+            opt.rowMouseLeave = rec('rowMouseLeave')
+        }
+        if (p === 'sortcfg') {
+            opt.kpHeadSortingOrder = { cnt: ['desc', 'asc'] }
+            opt.kpHeadSort = { note: false }
+            opt.sortChange = function(s) {
+                window.__ev.push({ type: 'sortChange', key: s.key, order: s.order })
+            }
+        }
+        if (p === 'sortinit') {
+            opt.sortInit = { key: 'cnt', order: 'desc' }
+        }
+        if (p === 'format') {
+            opt.kpCellFormat = {
+                cnt: function(v) {
+                    return v + ' 次/formatted'
+                },
+            }
+        }
+        if (p === 'widths' || p === 'style') {
+            //欄寬大於內容, 使對齊可由位置分辨
+            opt.kpHeadWidth = { id: 120, ip: 150, cnt: 140, name: 160, note: 260 }
+        }
+        if (p === 'style') {
+            //表頭預設靠左、cnt 靠右; 儲存格預設靠右、name 靠左; cnt >= 500 之列加底色(與 id 之大小無關, 驗函數取自該列之 cnt); name 欄字色
+            opt.defHeadAlignH = 'left'
+            opt.kpHeadAlignH = { cnt: 'right' }
+            opt.defCellAlignH = 'right'
+            opt.kpCellAlignH = { name: 'left' }
+            opt.kpRowStyle = {
+                cnt: function(v) {
+                    return v >= 500 ? { backgroundColor: 'rgb(255, 230, 200)' } : {}
+                },
+            }
+            opt.kpColStyle = {
+                name: function() {
+                    return { color: 'rgb(0, 0, 255)' }
+                },
+            }
+        }
+        if (p === 'hide') {
+            opt.kpHeadHide = { note: true }
+        }
+        if (p === 'empty') {
+            opt.rows = []
+        }
+        if (p === 'locale') {
+            opt.language = 'zh-tw'
+            opt.localeText = { noRowsToShowFiltered: '查無符合之資料' }
+        }
+        if (p === 'warns') {
+            //無效之選配鍵(含 CANARY 字樣, 驗提示不回顯值)
+            opt.rowHeight = 'CANARY_rh'
+            opt.sortChange = 'CANARY_sc'
+            opt.localeText = { noRowsToShow: { v: 'CANARY_lt' } }
+            opt.kpHeadSortingOrder = { cnt: ['CANARY_so'] }
+        }
+        if (p === 'throw') {
+            //使用端函數拋錯(錯誤訊息含 CANARY 字樣)
+            opt.kpCellFormat = {
+                cnt: function() {
+                    throw new Error('CANARY_fmt')
+                },
+            }
+            opt.kpHeadSortMethod = {
+                ip: function() {
+                    throw new Error('CANARY_cmp')
+                },
+            }
+        }
+        if (p === 'invalid') {
+            opt = { keys: [], rows: [] }
+        }
+        if (p === 'protokey') {
+            //鍵名為 '__proto__' 之欄: 列與表頭皆以 JSON.parse 建立, 使 '__proto__' 為自有鍵(以賦值建立會改設原型); 值依序為字串、物件、null
+            //p0 另有 keys 以外之鍵 zz(驗方法之結果不含之), p2 缺 name(驗方法之結果為空字串), p3 不具自有 '__proto__' 鍵(一般物件字面量)
+            opt = {
+                keys: ['id', '__proto__', 'name'],
+                kpHead: JSON.parse('{"id":"序號","__proto__":"PK","name":"名稱"}'),
+                rows: JSON.parse('[{"id":"p0","__proto__":"v0","name":"n0","zz":"extra0"},{"id":"p1","__proto__":{"x":1},"name":"n1"},{"id":"p2","__proto__":null}]').concat([{ id: 'p3', name: 'n3' }]),
+            }
+        }
+        if (q.get('log') === 'fun' || q.get('log') === 'getter') {
+            window.__logs = []
+            //同一個 funLog 收兩種形狀: 診斷(label, safe, detail)與 debug 之無效值警告(msg, { fn, reason, key })
+            let fl = function(label, safe, detail) {
+                window.__logs.push({ argc: arguments.length, label: label, safe: JSON.stringify(safe), detail: String(detail && detail.message ? detail.message : JSON.stringify(detail)) })
+            }
+            if (q.get('log') === 'getter') {
+                window.__flReads = 0
+                Object.defineProperty(opt, 'funLog', {
+                    enumerable: true,
+                    configurable: true,
+                    get: function() {
+                        window.__flReads++
+                        return fl
+                    },
+                })
+            }
+            else {
+                opt.funLog = fl
+            }
+        }
+        if (q.get('log') === 'detail') {
+            opt.logDetail = true
+        }
+        if (q.get('dbg') === '1') {
+            opt.debug = true
+        }
+        if (p === 'methods') {
+            //ip 以自訂比較(依末段數值), name 以 auto
+            opt.kpHeadSortMethod = {
+                ip: function(a, b, na, nb, inv) {
+                    window.__ev.push({ type: 'cmp', argc: arguments.length, hasData: !!(na && na.data && nb && nb.data), inv: inv })
+                    let x = Number(String(a).split('.').pop())
+                    let y = Number(String(b).split('.').pop())
+                    return x - y
+                },
+                name: 'auto',
+            }
+        }
+
+        let PH = q.has('ph') ? parseInt(q.get('ph'), 10) : null
+        let tpl = '<div>'
+            + '<input id="flt" v-model="filterall" placeholder="filter" />'
+            + (PH !== null ? '<div id="ph" style="height:' + PH + 'px;">' : '')
+            + '<w-smptable-vue ref="t" id="t" :opt="opt" :height="height" :filterall="filterall" style="width:' + W + 'px;' + (PH !== null ? ' height:100%;' : '') + '">'
+            + ((slot === 'cell' || slot === 'both') ? '<template v-slot:cell-render="s"><span class="sc" :data-key="s.key" :data-id="s.row.id">{{ s.key }}={{ s.valueFormatted !== undefined ? s.valueFormatted : s.value }}</span></template>' : '')
+            + ((slot === 'head' || slot === 'both') ? '<template v-slot:head-render="s"><b class="sh" :data-key="s.key">[{{ s.value }}]</b></template>' : '')
+            + '</w-smptable-vue>'
+            + (PH !== null ? '</div>' : '')
+            + '</div>'
+
+        window.__tShown = null
+        window.__t0 = performance.now()
+        window.__vm = new Vue({
+            el: '#app',
+            template: tpl,
+            data: {
+                opt: opt,
+                height: H,
+                filterall: '',
+            },
+            mounted: function() {
+                let t = this.$refs.t
+                t.$watch('state', function(v) {
+                    if (v === 'shown') {
+                        requestAnimationFrame(function() {
+                            window.__tShown = performance.now() - window.__t0
+                        })
+                    }
+                })
+            },
+        })
+    </script>
+</body>
+</html>

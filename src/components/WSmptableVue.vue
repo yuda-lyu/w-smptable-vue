@@ -1,0 +1,1260 @@
+<template>
+    <div
+        class="CompCssWSmptableVue"
+        :state="state"
+    >
+
+        <div
+            ref="scroller"
+            class="wst-scroller"
+            :style="scrollerStyle"
+            @scroll="onScroll"
+            @mouseover="onMouseOver"
+            @mouseleave="leaveTable"
+            @click="onClick"
+            @dblclick="onDbClick"
+        >
+
+            <table
+                ref="table"
+                class="wst-table"
+                :style="tableStyle"
+            >
+
+                <colgroup>
+                    <col
+                        :key="'c' + c.ci"
+                        :style="`width:${c.w}px;`"
+                        v-for="c in cols"
+                    >
+                </colgroup>
+
+                <thead ref="thead">
+                    <tr>
+                        <th
+                            :key="'h' + c.ci"
+                            :style="`text-align:${c.headAlign};`"
+                            :aria-sort="getAriaSort(c)"
+                            v-for="c in cols"
+                        >
+                            <button
+                                type="button"
+                                :class="['wst-hbtn', getSortState(c) !== '' ? 'on' : '']"
+                                @click="onClickHead(c)"
+                                v-if="c.sortable"
+                            >
+                                <span class="wst-htext"><WstVNodes :vnodes="renderHead(c)" v-if="hasSlot('head-render')"></WstVNodes><template v-else>{{ c.head }}</template></span>
+                                <span class="wst-sa">
+                                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" v-if="getSortState(c) === 'desc'"><path d="M3.5 6 8 10.5 12.5 6"></path></svg>
+                                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" v-else-if="getSortState(c) === 'asc'"><path d="M3.5 10 8 5.5 12.5 10"></path></svg>
+                                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" v-else><path d="M5 6.5 8 3.5 11 6.5M5 9.5 8 12.5 11 9.5"></path></svg>
+                                </span>
+                            </button>
+                            <span
+                                class="wst-hbtn wst-hbtn-static"
+                                v-else
+                            >
+                                <span class="wst-htext"><WstVNodes :vnodes="renderHead(c)" v-if="hasSlot('head-render')"></WstVNodes><template v-else>{{ c.head }}</template></span>
+                            </span>
+                        </th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    <tr
+                        class="wst-sp"
+                        :style="`height:${padTop}px;`"
+                        v-if="padTop > 0 && cols.length > 0"
+                    >
+                        <td :colspan="cols.length"></td>
+                    </tr>
+
+                    <tr
+                        :key="'r' + (rs + j)"
+                        class="wst-row"
+                        :data-ri="rs + j"
+                        :style="getRowStyle(r)"
+                        v-for="(r, j) in visRows"
+                    >
+                        <td
+                            :key="'d' + c.ci"
+                            :data-ci="c.ci"
+                            :style="getCellStyle(c)"
+                            v-for="c in cols"
+                        >
+                            <div
+                                class="wst-cell"
+                                :style="cellBoxStyle"
+                            ><WstVNodes :vnodes="renderCell(r, c)" v-if="hasSlot('cell-render')"></WstVNodes><template v-else>{{ getCellText(r, c) }}</template></div>
+                        </td>
+                    </tr>
+
+                    <tr
+                        class="wst-sp"
+                        :style="`height:${padBottom}px;`"
+                        v-if="padBottom > 0 && cols.length > 0"
+                    >
+                        <td :colspan="cols.length"></td>
+                    </tr>
+
+                </tbody>
+
+            </table>
+
+            <div
+                class="wst-empty"
+                :style="`top:${headH}px;`"
+                v-if="emptyText !== null"
+            >{{ emptyText }}</div>
+
+        </div>
+
+        <div
+            ref="measure"
+            class="wst-measure"
+            aria-hidden="true"
+        >
+            <table class="wst-table">
+                <thead>
+                    <tr>
+                        <th><span class="wst-hbtn wst-hbtn-static"><span class="wst-htext" ref="mth"></span></span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><div class="wst-cell" ref="mtd"></div></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+</template>
+
+<script>
+import get from 'lodash-es/get.js'
+import merge from 'lodash-es/merge.js'
+import cloneDeep from 'lodash-es/cloneDeep.js'
+import isundefined from 'wsemi/src/isundefined.mjs'
+import isstr from 'wsemi/src/isstr.mjs'
+import isestr from 'wsemi/src/isestr.mjs'
+import isenum from 'wsemi/src/isenum.mjs'
+import isfun from 'wsemi/src/isfun.mjs'
+import isobj from 'wsemi/src/isobj.mjs'
+import isnum from 'wsemi/src/isnum.mjs'
+import cdbl from 'wsemi/src/cdbl.mjs'
+import getDiag from 'wsemi/src/getDiag.mjs'
+import getLangText from './getLangText.mjs'
+import normalizeOpt from './normalizeOpt.mjs'
+import filterRowsByAll from 'w-component-vue/src/js/filterRowsByAll.mjs'
+import pickRowsByKeys from 'w-component-vue/src/js/pickRowsByKeys.mjs'
+import { sortRows, getNextOrder } from './sortCore.mjs'
+import { getCellInfo, calcVisibleRange, calcColWidth, fitColWidths } from './viewCore.mjs'
+
+
+//診斷輸出: 本檔一切console輸出皆經單一出口st.diag(wsemi getDiag, 跨套件規格〈診斷輸出與遮罩〉D1), 不直接呼叫console
+//st.diag於每次套用opt時, 以normalizeOpt同一次讀取之快照(opt.logDetail、opt.funLog, 只讀自有屬性)建立一次, 其後之輸出不再讀opt
+//預設只輸出固定詞彙、鍵名(結構)或錯誤之摘要, 不輸出使用端給予之值、錯誤訊息原文與堆疊(D2); 細節(遮罩後)只隨opt.logDetail、opt.funLog交出
+//opt之無效值之提示不經此出口: 由normalizeOpt經wsemi getOptReader之出口於opt.debug為true時輸出(跨套件規格〈輸入參數之檢測機制〉K3)
+//safeKeys: colKey(欄位key); 鍵名為結構, 非資料值
+const DIAG_CFG = { safeKeys: ['colKey'] }
+
+
+//height之預設(px)與無效時提示之種類描述
+const DEF_HEIGHT = 300
+const DESC_HEIGHT = 'a non-negative number or a valid CSS height'
+
+//MAX_ELEMENT_H, 瀏覽器(Chromium)之元素高度上限(px), 高度超過者被截為此值(以40000000px之元素實測其getBoundingClientRect與offsetHeight皆為此值)
+const MAX_ELEMENT_H = 33554428
+
+//狀態訊息(固定詞彙, 不含值; 不屬〈輸入參數之檢測機制〉V19之輸入無效訊息)
+const LABEL_TOTAL_H = '[w-smptable-vue] the total height of rows exceeds the browser limit, the rows beyond it can not be scrolled to'
+const LABEL_UNBOUNDED = '[w-smptable-vue] the table height is not limited, all rows are rendered without virtual scrolling'
+
+
+//heightCss, 元件height之CSS值: 非負數字(可為數字字串)為px, 須先於CSS判斷(例如'300'於CSS無效); 其餘字串須通過CSS.supports('height', h); 其餘用預設300px
+//回傳{ css, ok }, ok為false代表給了而無效(須提示); null、undefined視為未給, 不提示
+function heightCss(h) {
+    if (isenum(h, { min: 0 })) {
+        return { css: `${cdbl(h)}px`, ok: true }
+    }
+    if (isestr(h) && typeof CSS !== 'undefined' && isfun(CSS.supports) && CSS.supports('height', h)) {
+        return { css: h, ok: true }
+    }
+    return { css: `${DEF_HEIGHT}px`, ok: h === undefined || h === null }
+}
+
+
+//WstVNodes, 將slot函數回傳之vnodes放入模板之函數式元件
+let WstVNodes = {
+    functional: true,
+    props: {
+        vnodes: {
+            type: [Array, Object, String],
+        },
+    },
+    render(h, ctx) {
+        return ctx.props.vnodes
+    },
+}
+
+
+//kpRowStyle之列游標
+let STYLE_POINTER = { cursor: 'pointer' }
+
+
+/**
+ * 以虛擬捲動呈現全部資料列並可排序之輕量Vue2表格元件，接口名稱與w-aggrid-vue一致(僅收本元件實作之鍵)，只繪製可視範圍之列，上下以固定高度之撐高列代替未顯示之列
+ *
+ * @vue-prop {Object} opt 輸入資料設定物件，未給(null、undefined)時表格維持空白；有給予但非一般物件(原型為Object.prototype或null)時表格不更新；只讀其自有屬性(含各per-key物件)；各鍵給了而無效時改用預設，只在opt.debug為true時提示(見opt.debug)
+ * @vue-prop {Array} opt.keys 輸入資料各欄位keys，須為非空陣列，否則表格不更新(opt.debug為true時提示)
+ * @vue-prop {Array} opt.rows 輸入資料列，各列為物件，內含各欄位keys之值，例[{},{},...,{}]；非陣列時表格不更新(opt.debug為true時提示)；全部列皆可捲動檢視(只繪製可視範圍之列)；列之就地修改(例如rows[0].name='x')使可視列之文字隨之更新，但欄寬、排序、過濾不重算，須以新陣列取代rows
+ * @vue-prop {Object} [opt.kpHead={}] 輸入key對應head物件，值為字串或數字，預設各key值為本身key值
+ * @vue-prop {Number} [opt.defHeadMinWidth=null] 輸入cell預設最小寬度數字(px)，須為有限數(可為數字字串)，預設為null
+ * @vue-prop {Number} [opt.defHeadMaxWidth=null] 輸入cell預設最大寬度數字(px)，須為有限數(可為數字字串)，預設為null
+ * @vue-prop {Object} [opt.kpHeadWidth={}] 輸入key對應cell之寬度物件(px)，值須為有限數(可為數字字串)，預設各key值為undefined；未給之欄依全部列之顯示文字(有kpCellFormat者用其結果)量測一次後固定(不同於w-aggrid-vue之預設200px)，給予之欄不量測(大量列時可免量測之成本)，欄位使用cell-render或head-render slot時建議給予
+ * @vue-slot {Object} cell-render 輸入cell之渲染slot，slot props為{ value, valueFormatted, key, row }，valueFormatted僅於該欄有kpCellFormat時給予(否則為undefined)；內容超過列高者被裁切
+ * @vue-slot {Object} head-render 輸入head之渲染slot，slot props為{ value, key }，排序圖示仍顯示於其右側
+ * @vue-prop {String} [opt.defHeadAlignH='center'] 輸入head預設之左右對齊字串，可選'left'、'center'、'right'，預設為'center'
+ * @vue-prop {Object} [opt.kpHeadAlignH={}] 輸入key對應head之左右對齊字串物件，預設各key值為defHeadAlignH，值無效時用defHeadAlignH
+ * @vue-prop {Boolean} [opt.defHeadSort=true] 輸入head預設之是否允許排序布林值，預設為true
+ * @vue-prop {Object} [opt.kpHeadSort={}] 輸入key對應head之是否允許排序物件，值以真值判斷，預設各key值為defHeadSort
+ * @vue-prop {Function|String} [opt.defHeadSortMethod=null] 輸入head預設之排序方式函數或字串，若需自行定義則給予函數(簽名同ag-grid之comparator: (valueA, valueB, nodeA, nodeB, isInverted)，nodeA與nodeB只有data屬性(該列物件)，isInverted為是否降冪，回傳負數代表A在前，降冪時元件將結果乘以-1)，若需使用內建的自動轉型判斷方式則給予'auto'字串，預設為null(同ag-grid-community 31.3.4之預設比較：null與undefined最前，其餘以>與<比較)；比較結果相同者維持原序
+ * @vue-prop {Object} [opt.kpHeadSortMethod={}] 輸入key對應head之排序方式函數或字串，同defHeadSortMethod，預設各key值為defHeadSortMethod
+ * @vue-prop {Array} [opt.defHeadSortingOrder=['asc','desc',null]] 輸入head預設之點擊排序循環陣列，元素限'asc'、'desc'、null，同ag-grid之sortingOrder，預設為['asc','desc',null]；無效時用預設(本元件新增之鍵)
+ * @vue-prop {Object} [opt.kpHeadSortingOrder={}] 輸入key對應head之點擊排序循環陣列物件，例如{ n: ['desc','asc'] }，預設各key值為defHeadSortingOrder；值無效時用defHeadSortingOrder(本元件新增之鍵)
+ * @vue-prop {Object} [opt.sortInit=null] 輸入初始排序物件，格式為{ key, order }，只讀其自有屬性，key須在keys內，order為'asc'或'desc'，於首次給予或其key、order改變時套用，預設為null；無效時視為未給(本元件新增之鍵)
+ * @vue-prop {Function} [opt.sortChange=()=>{}] 輸入點擊表頭改變排序之觸發事件，傳入{ key, order }，order為'asc'、'desc'或null(不排序)，預設為()=>{}(本元件新增之鍵)
+ * @vue-prop {Object} [opt.kpHeadHide={}] 輸入key對應head是否隱藏物件，值須為布林，預設各key值為false
+ * @vue-prop {Object} [opt.kpRowStyle={}] 輸入key對應row style之物件，可設定各key欄之函數，函數給予該列該key之值，需回傳row style物件，多個key之結果依序合併，預設各key值為undefined
+ * @vue-prop {Object} [opt.kpColStyle={}] 輸入key對應col style之物件，可設定各key欄之函數(無引數)，回傳之style合併於該欄各儲存格，預設各key值為undefined；不宜改變高度與上下內距，以免列高不固定
+ * @vue-prop {String} [opt.defCellAlignH='center'] 輸入cell預設之左右對齊字串，可選'left'、'center'、'right'，預設為'center'
+ * @vue-prop {Object} [opt.kpCellAlignH={}] 輸入key對應cell之左右對齊字串物件，預設各key值為defCellAlignH，值無效時用defCellAlignH
+ * @vue-prop {Object} [opt.kpCellFormat={}] 輸入key對應cell之值格式化函數物件，函數簽名為(value, key, row, params)，params恆為null(本元件無ag-grid之params)，回傳顯示字串，回傳null或undefined代表不格式化維持原值；作用於顯示與欄寬量測，排序與過濾仍依原值；與cell-render slot可並用，slot props之value為原值、valueFormatted為格式化值；函數拋錯時於console提示並顯示原值，預設各key值為undefined
+ * @vue-prop {Function} [opt.rowClick=()=>{}] 輸入row click之觸發事件，傳入(key, row)，row為該列原物件，於cellClick之後觸發，預設為()=>{}
+ * @vue-prop {Function} [opt.rowDbClick=()=>{}] 輸入row double click之觸發事件，傳入(key, row)，於cellDbClick之後觸發，預設為()=>{}
+ * @vue-prop {Function} [opt.rowMouseEnter=()=>{}] 輸入row mouseenter之觸發事件，傳入(key, row)之深拷貝，key為滑鼠最初移入之欄，預設為()=>{}
+ * @vue-prop {Function} [opt.rowMouseLeave=()=>{}] 輸入row mouseleave之觸發事件，傳入(key, row)之深拷貝，預設為()=>{}
+ * @vue-prop {Function} [opt.cellClick=()=>{}] 輸入cell click之觸發事件，傳入(key, row)，row為該列原物件，預設為()=>{}
+ * @vue-prop {Function} [opt.cellDbClick=()=>{}] 輸入cell double click之觸發事件，傳入(key, row)，預設為()=>{}
+ * @vue-prop {Function} [opt.cellMouseEnter=()=>{}] 輸入cell mouseenter之觸發事件，傳入(key, row)之深拷貝，預設為()=>{}
+ * @vue-prop {Function} [opt.cellMouseLeave=()=>{}] 輸入cell mouseleave之觸發事件，傳入(key, row)之深拷貝，預設為()=>{}
+ * @vue-prop {Boolean} [opt.autoFitColumn=false] 輸入欄寬合計不足容器寬時是否依比例放寬至填滿布林值，預設false；欄寬不會縮到內容寬以下，合計超過容器寬時橫向捲動(不同於w-aggrid-vue之sizeColumnsToFit會縮窄欄位)
+ * @vue-prop {Number} [opt.rowHeight=34] 輸入列高數字(px)，須為正數(可為數字字串)，建議整數，預設34；無效時用預設(本元件新增之鍵)
+ * @vue-prop {Number} [opt.rowBuffer=10] 輸入可視範圍上下各多繪製之列數，須為非負整數(可為數字字串)，預設10；無效時用預設(本元件新增之鍵)
+ * @vue-prop {String} [opt.language='en'] 輸入指定語系字串，可選'en'、'zh-tw'、'zh-cn'，預設為'en'
+ * @vue-prop {Object} [opt.localeText={}] 輸入覆寫表格文字之字典物件，本元件只用'noRowsToShow'(數據為空)與'noRowsToShowFiltered'(數據列數大於0而filterall使顯示列數為0)，值為字串(可為空字串)；查找順序為先查本字典，查無再用opt.language之內建字典(未知語系用en)；非一般物件時視為未給予，值非字串之鍵略過。內建文字同w-aggrid-vue：noRowsToShow為en'No Rows To Show'、zh-tw'無資料可顯示'、zh-cn'无数据可显示'；noRowsToShowFiltered為en'No Rows Match The Filter'、zh-tw'無符合過濾條件之資料'、zh-cn'无符合过滤条件的数据'
+ * @vue-prop {Boolean} [opt.showOverlayWhenFilteredEmpty=true] 輸入是否於數據列數大於0而filterall使顯示列數為0時改顯示'noRowsToShowFiltered'，設為false則顯示'noRowsToShow'；非布林值時使用預設true
+ * @vue-prop {Boolean} [opt.debug=false] 輸入是否提示無效之輸入布林值，須恰為true才生效(非布林視為false)，預設false。false時opt各鍵(與height)之無效值靜默改用預設；true時另輸出一則警告，說明哪個鍵因無效已改用預設，格式為'[w-smptable-vue] invalid opt.<鍵>: must be <種類>, using default <預設>'(或結尾為', ignored'、', using the default'；per-key物件之鍵寫為<key>，height寫為opt.height)，只含固定詞彙，不含使用端給予之值；出口為opt.funLog(以(msg, { fn, reason, key })呼叫)，未給則console.warn；同一鍵每個行程(頁面)只警告一次(wsemi getOptReader)。opt本身非一般物件或不可讀時讀不到debug，不提示
+ * @vue-prop {Boolean} [opt.logDetail=false] 輸入是否於console輸出遮罩後之細節，預設false。本元件之診斷訊息(使用端函數拋錯、總高超過瀏覽器上限、容器高未受限等狀態訊息)預設只輸出固定詞彙與鍵名，不輸出使用端給予之值、錯誤訊息原文與堆疊；設為true時改輸出細節(經wsemi遮罩)。其值須恰為true才生效；於每次套用opt時讀取一次
+ * @vue-prop {Function} [opt.funLog=null] 輸入輸出函數，預設null。給予函數時，本元件之診斷輸出以(label, safe, detail)呼叫它而不寫console(logDetail不作用)；opt.debug為true時，無效輸入之警告亦以(msg, { fn, reason, key })呼叫它(同wsemi之慣例：同一個funLog收兩種形狀)；給予空函數即可關閉本元件全部console輸出；函數自身拋錯不影響本元件；於每次套用opt時讀取一次(只讀自有屬性)
+ * @vue-prop {Number|String} [height=300] 表格高度，非負數字(或數字字串)之單位為px；字串為CSS之height值，須通過瀏覽器之CSS.supports('height', 值)，例如'300px'、'50vh'、'calc(100vh - 120px)'；其餘(例如'abc'、'-5px')用預設300並依opt.debug提示，預設300。百分比相對於元件之根元素(height為'100%'時，須宿主給元件定高，例如元件之style為'height:100%'且其父層定高)；'auto'、'fit-content'、元件根元素無定高時之'100%'等使容器高隨內容增高者，虛擬捲動失效(全部列皆繪製)，於版面計算後提示一次
+ * @vue-prop {String} [filterall=''] 輸入對全表數據進行過濾之字串，同w-aggrid-vue：各列全部值(lodash之values，含keys以外之鍵)依序串接後，以wsemi之binstr判斷是否含filterall整串(區分大小寫，不以空白分割為多個關鍵字)，含者保留；''為不過濾；改變時捲回頂端，預設為''
+ * @vue-data {String} [state='showing'] 元件根節點(class為CompCssWSmptableVue)之DOM屬性state，'showing'為初值，掛載後首次量完欄寬並繪製時改為'shown'，之後不再回到'showing'(不同於w-aggrid-vue之淡入，本元件無淡入)；供使用端(例如e2e截圖)以[state="shown"]等待；不代表數據已載入
+ */
+export default {
+    components: {
+        WstVNodes,
+    },
+    props: {
+        opt: {
+            type: Object,
+        },
+        height: {
+            type: [Number, String],
+            default: 300,
+        },
+        filterall: {
+            type: String,
+            default: '',
+        },
+    },
+    data: function() {
+        return {
+            state: 'showing',
+            rev: 0, //非響應式狀態($_st)改變時遞增, 使畫面重繪
+            rs: 0, //繪製範圍首列(含)
+            re: 0, //繪製範圍末列(不含)
+            n: 0, //顯示列數
+            headH: 0, //表頭高度
+            containerW: 0, //捲動容器可用寬度
+            rowHeight: 34,
+            sortKey: null, //目前排序之欄位key
+            sortOrder: undefined, //目前排序之欄之方向, 'asc'、'desc'、null(循環至不排序), 他欄為undefined(未排序過)
+        }
+    },
+    computed: {
+
+        scrollerStyle: function() {
+            let vo = this
+            return `height:${heightCss(vo.height).css};`
+        },
+
+        cols: function() {
+            let vo = this
+            // eslint-disable-next-line no-unused-expressions
+            vo.rev //讀取rev以建立依賴: 非響應式之$_st改變時遞增rev使本計算屬性重算
+            return vo.$_st.cols
+        },
+
+        tableStyle: function() {
+            let vo = this
+            let cols = vo.cols
+            if (cols.length === 0) {
+                return 'width:100%;'
+            }
+            let w = 0
+            for (let c of cols) {
+                w += c.w
+            }
+            return `width:${w}px;`
+        },
+
+        visRows: function() {
+            let vo = this
+            // eslint-disable-next-line no-unused-expressions
+            vo.rev //讀取rev以建立依賴: 非響應式之$_st改變時遞增rev使本計算屬性重算
+            return vo.$_st.view.slice(vo.rs, vo.re)
+        },
+
+        padTop: function() {
+            let vo = this
+            return vo.rs * vo.rowHeight
+        },
+
+        padBottom: function() {
+            let vo = this
+            return Math.max(0, vo.n - vo.re) * vo.rowHeight
+        },
+
+        cellBoxStyle: function() {
+            let vo = this
+            let h = Math.max(0, vo.rowHeight - 1) //扣除儲存格下框線1px
+            return `height:${h}px; line-height:${h}px;`
+        },
+
+        emptyText: function() {
+            let vo = this
+            // eslint-disable-next-line no-unused-expressions
+            vo.rev //讀取rev以建立依賴: 非響應式之$_st改變時遞增rev使本計算屬性重算
+            if (vo.n > 0) {
+                return null
+            }
+            let cfg = vo.$_st.cfg
+            let key = 'noRowsToShow'
+            if (cfg && cfg.rows.length > 0 && cfg.showOverlayWhenFilteredEmpty) {
+                key = 'noRowsToShowFiltered' //數據列數大於0而filterall使顯示列數為0
+            }
+            let language = cfg ? cfg.language : 'en'
+            let localeText = cfg ? cfg.localeText : {}
+            if (Object.prototype.hasOwnProperty.call(localeText, key)) {
+                return localeText[key]
+            }
+            return getLangText(language, key, getLangText('en', key))
+        },
+
+    },
+    created: function() {
+        let vo = this
+
+        //$_st, 非響應式狀態: 大量列與量測結果不放入data, 避免Vue逐列建立響應式與依賴
+        vo.$_st = {
+            cfg: null,
+            cols: [],
+            filtered: [],
+            view: [],
+            baseWidths: [],
+            cw: { th: new Map(), td: new Map() }, //各字元寬度快取
+            lastSortInitSig: null,
+            lastRows: null,
+            lastRowsLen: -1,
+            lastKeysSig: '',
+            raf: null,
+            rafLayout: null,
+            onWinResize: null,
+            ro: null,
+            unwatchOpt: null,
+            hover: { cell: null, row: null, cellLeaves: [], rowLeaves: [] },
+            logged: {},
+            diag: null, //本次套用之診斷出口(getDiag)
+            warnOpt: null, //本次opt之getOptReader之rd.warn(height之提示沿用)
+            hintedUnbounded: false, //本次套用是否已提示容器高未受限
+            totalHSig: null, //已提示總高超過上限之資料簽章{ rows, len, rh }
+            mounted: false,
+        }
+
+    },
+    mounted: function() {
+        let vo = this
+        let st = vo.$_st
+        st.mounted = true
+
+        //watch opt, 讀取opt各鍵之依賴由normalizeOpt建立, 任一被讀取之鍵改變(含opt.rows之陣列增減)即重新套用
+        st.unwatchOpt = vo.$watch(() => normalizeOpt(vo.opt), (r) => {
+            vo.applyNorm(r)
+        }, { immediate: true })
+
+        //resize
+        let el = vo.$refs.scroller
+        if (typeof ResizeObserver !== 'undefined') {
+            st.ro = new ResizeObserver(() => {
+                vo.requestLayout()
+            })
+            st.ro.observe(el)
+        }
+        else {
+            st.onWinResize = () => {
+                vo.requestLayout()
+            }
+            window.addEventListener('resize', st.onWinResize)
+        }
+
+        //state
+        vo.$nextTick(() => {
+            vo.layout()
+            vo.$nextTick(() => {
+                vo.state = 'shown'
+            })
+        })
+
+    },
+    beforeDestroy: function() {
+        let vo = this
+        let st = vo.$_st
+        if (isfun(st.unwatchOpt)) {
+            st.unwatchOpt()
+        }
+        if (st.ro) {
+            st.ro.disconnect()
+            st.ro = null
+        }
+        if (st.onWinResize) {
+            window.removeEventListener('resize', st.onWinResize)
+            st.onWinResize = null
+        }
+        if (st.raf !== null) {
+            cancelAnimationFrame(st.raf)
+            st.raf = null
+        }
+        if (st.rafLayout) {
+            cancelAnimationFrame(st.rafLayout)
+            st.rafLayout = null
+        }
+    },
+    watch: {
+
+        filterall: function() {
+            let vo = this
+            if (!vo.$_st.mounted) {
+                return
+            }
+            vo.rebuild({ resetScroll: true })
+        },
+
+        height: function() {
+            let vo = this
+            vo.hintHeight()
+        },
+
+    },
+    methods: {
+
+        hasSlot: function(name) {
+            //$scopedSlots非響應式, 於每次繪製時直接判斷(不放computed以免快取過期)
+            let vo = this
+            return isfun(vo.$scopedSlots[name])
+        },
+
+        logErrOnce: function(label, err, extra) {
+            let vo = this
+            let st = vo.$_st
+            if (st.logged[label]) {
+                return
+            }
+            st.logged[label] = true
+            let diag = st.diag
+            diag(label, Object.assign({}, extra, diag.brief(err)), () => err)
+        },
+
+        hintState: function(label) {
+            //狀態訊息(固定詞彙, 不含值), 經本次套用之診斷出口
+            let vo = this
+            vo.$_st.diag(label)
+        },
+
+        hintHeight: function() {
+            //height給了而無效時用預設300px, 並經本次opt之getOptReader出口提示(opt.debug為true才輸出, 同一行程一次; 訊息之名稱依其格式為opt.height)
+            let vo = this
+            let st = vo.$_st
+            if (!heightCss(vo.height).ok && isfun(st.warnOpt)) {
+                st.warnOpt('height', DESC_HEIGHT, '300')
+            }
+        },
+
+        applyNorm: function(r) {
+            let vo = this
+            let st = vo.$_st
+
+            //warnOpt, 本次opt之提示出口(opt未給或無效時不輸出), height沿用之
+            st.warnOpt = r.warn
+            vo.hintHeight()
+
+            //status, none與invalid時表格不更新(無效值之提示已由normalizeOpt依opt.debug輸出)
+            if (r.status !== 'ok') {
+                return
+            }
+
+            //diag, 以本次讀取之快照建立診斷出口一次
+            st.diag = getDiag(r.diagOpt, DIAG_CFG)
+            st.hintedUnbounded = false
+
+            let cfg = r.cfg
+            st.cfg = cfg
+            st.logged = {} //新設定之函數重新允許提示一次
+            vo.rowHeight = cfg.rowHeight
+
+            //sort, 目前排序欄不在keys內時清除
+            if (vo.sortKey !== null && cfg.keys.indexOf(vo.sortKey) < 0) {
+                vo.sortKey = null
+                vo.sortOrder = undefined
+            }
+
+            //sortInit, 首次給予或其key、order改變時套用
+            let sig = cfg.sortInit ? `${cfg.sortInit.order}|${cfg.sortInit.key}` : null
+            let bSortInit = false
+            if (sig !== null && sig !== st.lastSortInitSig) {
+                vo.sortKey = cfg.sortInit.key
+                vo.sortOrder = cfg.sortInit.order
+                bSortInit = true
+            }
+            st.lastSortInitSig = sig
+
+            //resetScroll, rows或keys改變、套用sortInit時回頂端
+            let keysSig = cfg.keys.join('\u0000')
+            let resetScroll = bSortInit || st.lastRows !== cfg.rows || st.lastRowsLen !== cfg.rows.length || st.lastKeysSig !== keysSig
+            st.lastRows = cfg.rows
+            st.lastRowsLen = cfg.rows.length
+            st.lastKeysSig = keysSig
+
+            //cols, 量測欄寬
+            vo.buildCols()
+
+            //rebuild
+            vo.rebuild({ resetScroll })
+
+        },
+
+        buildCols: function() {
+            let vo = this
+            let st = vo.$_st
+            let cfg = st.cfg
+            let cols = []
+            for (let i = 0; i < cfg.keys.length; i++) {
+                let key = cfg.keys[i]
+                if (cfg.kpHeadHide[key]) {
+                    continue
+                }
+                cols.push({
+                    ci: i,
+                    key,
+                    head: cfg.kpHead[key],
+                    headAlign: cfg.kpHeadAlignH[key],
+                    cellAlign: cfg.kpCellAlignH[key],
+                    sortable: cfg.kpHeadSort[key],
+                    sortingOrder: cfg.kpHeadSortingOrder[key],
+                    method: cfg.kpHeadSortMethod[key],
+                    fmt: cfg.kpCellFormat[key],
+                    colStyleFun: cfg.kpColStyle[key],
+                    fixedW: cfg.kpHeadWidth[key],
+                    w: 0,
+                })
+            }
+
+            //baseWidths
+            let ws = vo.measureWidths(cols)
+            st.baseWidths = ws
+            for (let i = 0; i < cols.length; i++) {
+                cols[i].w = ws[i]
+            }
+            st.cols = cols
+            vo.fitCols()
+        },
+
+        measureWidths: function(cols) {
+            let vo = this
+            let st = vo.$_st
+            let cfg = st.cfg
+            let rows = cfg.rows
+
+            //texts
+            let headTexts = []
+            let cellTexts = []
+            for (let c of cols) {
+                headTexts.push(c.head)
+                let ts = null
+                if (!isnum(c.fixedW)) {
+                    ts = new Array(rows.length)
+                    let onErr = (err) => {
+                        vo.logErrOnce('[w-smptable-vue] opt.kpCellFormat function threw, the raw value is shown', err, { colKey: c.key })
+                    }
+                    for (let j = 0; j < rows.length; j++) {
+                        ts[j] = getCellInfo(rows[j], c.key, c.fmt, onErr).text
+                    }
+                }
+                cellTexts.push(ts)
+            }
+
+            //measure chars
+            vo.measureChars('th', headTexts)
+            for (let ts of cellTexts) {
+                if (ts) {
+                    vo.measureChars('td', ts)
+                }
+            }
+
+            //widths
+            let ws = []
+            for (let i = 0; i < cols.length; i++) {
+                let c = cols[i]
+                let headTextW = vo.textW('th', headTexts[i])
+                let cellTextW = 0
+                let ts = cellTexts[i]
+                if (ts) {
+                    for (let t of ts) {
+                        let w = vo.textW('td', t)
+                        if (w > cellTextW) {
+                            cellTextW = w
+                        }
+                    }
+                }
+                ws.push(calcColWidth({
+                    headTextW,
+                    cellTextW,
+                    sortable: c.sortable,
+                    fixed: c.fixedW,
+                    min: cfg.defHeadMinWidth,
+                    max: cfg.defHeadMaxWidth,
+                }))
+            }
+            return ws
+        },
+
+        measureChars: function(kind, texts) {
+            //以實際樣式之隱藏元素逐字量寬並快取(字型與字重取自本元件之樣式)
+            let vo = this
+            let st = vo.$_st
+            let cache = st.cw[kind]
+            let need = new Set()
+            for (let t of texts) {
+                if (!isstr(t)) {
+                    continue
+                }
+                for (let ch of t) {
+                    if (!cache.has(ch)) {
+                        need.add(ch)
+                    }
+                }
+            }
+            if (need.size === 0) {
+                return
+            }
+            let host = kind === 'th' ? vo.$refs.mth : vo.$refs.mtd
+            if (!host) {
+                for (let ch of need) {
+                    cache.set(ch, 8)
+                }
+                return
+            }
+            let chs = Array.from(need)
+            let frag = document.createDocumentFragment()
+            let spans = []
+            for (let ch of chs) {
+                let sp = document.createElement('span')
+                sp.style.whiteSpace = 'pre'
+                sp.textContent = ch
+                frag.appendChild(sp)
+                spans.push(sp)
+            }
+            host.appendChild(frag)
+            for (let i = 0; i < chs.length; i++) {
+                cache.set(chs[i], spans[i].getBoundingClientRect().width)
+            }
+            host.textContent = ''
+        },
+
+        textW: function(kind, t) {
+            let vo = this
+            let cache = vo.$_st.cw[kind]
+            if (!isstr(t)) {
+                return 0
+            }
+            let w = 0
+            for (let ch of t) {
+                w += cache.get(ch) || 0
+            }
+            return w
+        },
+
+        fitCols: function() {
+            let vo = this
+            let st = vo.$_st
+            let cfg = st.cfg
+            if (!cfg) {
+                return
+            }
+            let ws = fitColWidths(st.baseWidths, vo.containerW, cfg.autoFitColumn)
+            let changed = false
+            for (let i = 0; i < st.cols.length; i++) {
+                if (st.cols[i].w !== ws[i]) {
+                    st.cols[i].w = ws[i]
+                    changed = true
+                }
+            }
+            return changed
+        },
+
+        rebuild: function({ resetScroll }) {
+            let vo = this
+            let st = vo.$_st
+            let cfg = st.cfg
+            if (!cfg) {
+                st.filtered = []
+                st.view = []
+            }
+            else {
+                st.filtered = filterRowsByAll(cfg.rows, vo.filterall)
+                vo.resortView()
+            }
+            vo.n = st.view.length
+            vo.resetHover()
+            if (resetScroll && vo.$refs.scroller) {
+                vo.$refs.scroller.scrollTop = 0
+            }
+            vo.rev++
+            vo.updateRange()
+            vo.$nextTick(() => {
+                vo.layout()
+            })
+        },
+
+        resortView: function() {
+            let vo = this
+            let st = vo.$_st
+            let cfg = st.cfg
+            let key = vo.sortKey
+            let order = vo.sortOrder
+            if (key === null || (order !== 'asc' && order !== 'desc')) {
+                st.view = st.filtered
+                return
+            }
+            let onErr = (err) => {
+                vo.logErrOnce('[w-smptable-vue] opt.kpHeadSortMethod function threw, the rows are treated as equal', err, { colKey: key })
+            }
+            st.view = sortRows(st.filtered, key, order, cfg.kpHeadSortMethod[key], onErr)
+        },
+
+        onClickHead: function(c) {
+            let vo = this
+            let st = vo.$_st
+            if (!st.cfg || !c.sortable) {
+                return
+            }
+            let cur = vo.sortKey === c.key ? vo.sortOrder : undefined
+            let next = getNextOrder(cur, c.sortingOrder)
+            vo.sortKey = c.key
+            vo.sortOrder = next
+            vo.resortView()
+            vo.resetHover()
+            if (vo.$refs.scroller) {
+                vo.$refs.scroller.scrollTop = 0
+            }
+            vo.rev++
+            vo.updateRange()
+            st.cfg.sortChange({ key: c.key, order: next })
+        },
+
+        getSortState: function(c) {
+            let vo = this
+            if (vo.sortKey === c.key && (vo.sortOrder === 'asc' || vo.sortOrder === 'desc')) {
+                return vo.sortOrder
+            }
+            return ''
+        },
+
+        getAriaSort: function(c) {
+            let vo = this
+            if (!c.sortable) {
+                return null
+            }
+            let s = vo.getSortState(c)
+            if (s === 'asc') {
+                return 'ascending'
+            }
+            if (s === 'desc') {
+                return 'descending'
+            }
+            return 'none'
+        },
+
+        onScroll: function() {
+            let vo = this
+            let st = vo.$_st
+            if (st.raf !== null) {
+                return
+            }
+            st.raf = requestAnimationFrame(() => {
+                st.raf = null
+                vo.updateRange()
+            })
+        },
+
+        requestLayout: function() {
+            let vo = this
+            let st = vo.$_st
+            if (st.rafLayout) {
+                return
+            }
+            st.rafLayout = requestAnimationFrame(() => {
+                st.rafLayout = null
+                vo.layout()
+            })
+        },
+
+        layout: function() {
+            //量測表頭高度與容器寬度, 重算欄寬與繪製範圍
+            let vo = this
+            let el = vo.$refs.scroller
+            if (!el) {
+                return
+            }
+            let thead = vo.$refs.thead
+            let headH = thead ? thead.offsetHeight : 0
+            if (headH !== vo.headH) {
+                vo.headH = headH
+            }
+            let cw = el.clientWidth
+            if (cw !== vo.containerW) {
+                vo.containerW = cw
+                if (vo.fitCols()) {
+                    vo.rev++
+                }
+            }
+            vo.updateRange()
+            vo.checkHeights(el)
+        },
+
+        checkHeights: function(el) {
+            //版面計算後之狀態提示(經st.diag, 不須opt.debug):
+            //1. 總高(表頭高+列數x列高)超過瀏覽器之元素高度上限: 其後之列捲不到; 每次資料改變(rows之參照、長度或列高改變)提示一次
+            //2. 容器高未受限: 捲動容器之高等於其內容(表格)之高(不能捲動、隨列數增高)且高於瀏覽器視窗, 此時可視範圍即全部列, 虛擬捲動失效; 每次套用opt至多提示一次
+            //   判準取版面計算後可觀察之事實(不由height之字串推論): height為'auto'、'fit-content'或元件根元素無定高時之'100%'皆屬之; 有定高(含元件根元素定高時之'100%')者容器高不隨內容, 不屬之; 容器高不高於視窗者全部列本就可見, 不提示
+            let vo = this
+            let st = vo.$_st
+            let cfg = st.cfg
+            if (!cfg || vo.n <= 0) {
+                return
+            }
+            let total = vo.headH + vo.n * vo.rowHeight
+            if (total > MAX_ELEMENT_H) {
+                let s = st.totalHSig
+                if (!s || s.rows !== cfg.rows || s.len !== cfg.rows.length || s.rh !== vo.rowHeight) {
+                    st.totalHSig = { rows: cfg.rows, len: cfg.rows.length, rh: vo.rowHeight }
+                    vo.hintState(LABEL_TOTAL_H)
+                }
+            }
+            let table = vo.$refs.table
+            if (!st.hintedUnbounded && table) {
+                let ch = el.clientHeight
+                if (el.scrollHeight - ch <= 1 && ch - table.offsetHeight <= 1 && ch > window.innerHeight) { //容許1px之取整差
+                    st.hintedUnbounded = true
+                    vo.hintState(LABEL_UNBOUNDED)
+                }
+            }
+        },
+
+        updateRange: function() {
+            let vo = this
+            let st = vo.$_st
+            let el = vo.$refs.scroller
+            let viewHeight = el ? el.clientHeight : 0
+            let scrollTop = el ? el.scrollTop : 0
+            let rowBuffer = st.cfg ? st.cfg.rowBuffer : 10
+            let r = calcVisibleRange({
+                scrollTop,
+                viewHeight,
+                headHeight: vo.headH,
+                rowHeight: vo.rowHeight,
+                rowBuffer,
+                n: vo.n,
+            })
+            if (r.s !== vo.rs) {
+                vo.rs = r.s
+            }
+            if (r.e !== vo.re) {
+                vo.re = r.e
+            }
+        },
+
+        getCellText: function(r, c) {
+            let vo = this
+            let onErr = (err) => {
+                vo.logErrOnce('[w-smptable-vue] opt.kpCellFormat function threw, the raw value is shown', err, { colKey: c.key })
+            }
+            return getCellInfo(r, c.key, c.fmt, onErr).text
+        },
+
+        renderCell: function(r, c) {
+            let vo = this
+            let fn = vo.$scopedSlots['cell-render']
+            let onErr = (err) => {
+                vo.logErrOnce('[w-smptable-vue] opt.kpCellFormat function threw, the raw value is shown', err, { colKey: c.key })
+            }
+            let info = getCellInfo(r, c.key, c.fmt, onErr)
+            return fn({
+                value: info.value,
+                valueFormatted: isfun(c.fmt) ? info.valueFormatted : undefined,
+                key: c.key,
+                row: r,
+            })
+        },
+
+        renderHead: function(c) {
+            let vo = this
+            let fn = vo.$scopedSlots['head-render']
+            return fn({
+                value: c.head,
+                key: c.key,
+            })
+        },
+
+        getRowStyle: function(r) {
+            let vo = this
+            let cfg = vo.$_st.cfg
+            let style = {}
+            if (cfg && cfg.tableClickEnable) {
+                style = merge(style, STYLE_POINTER)
+            }
+            if (cfg) {
+                for (let rs of cfg.kpRowStyle) {
+                    try {
+                        let s = rs.fun(get(r, rs.key))
+                        if (isobj(s)) {
+                            style = merge(style, s)
+                        }
+                    }
+                    catch (err) {
+                        vo.logErrOnce('[w-smptable-vue] opt.kpRowStyle function threw, the style is ignored', err, { colKey: rs.key })
+                    }
+                }
+            }
+            style.height = `${vo.rowHeight}px`
+            return style
+        },
+
+        getCellStyle: function(c) {
+            let vo = this
+            let style = { 'text-align': c.cellAlign }
+            if (isfun(c.colStyleFun)) {
+                try {
+                    let s = c.colStyleFun()
+                    if (isobj(s)) {
+                        style = merge(style, s)
+                    }
+                }
+                catch (err) {
+                    vo.logErrOnce('[w-smptable-vue] opt.kpColStyle function threw, the style is ignored', err, { colKey: c.key })
+                }
+            }
+            return style
+        },
+
+        hitCell: function(target) {
+            //由事件目標找出tbody內之儲存格, 回傳{ ri, ci }或null
+            let vo = this
+            if (!target || !isfun(target.closest)) {
+                return null
+            }
+            let td = target.closest('td[data-ci]')
+            if (!td || !vo.$refs.scroller.contains(td)) {
+                return null
+            }
+            let tr = td.parentNode
+            if (!tr || !tr.hasAttribute('data-ri')) {
+                return null
+            }
+            let ri = parseInt(tr.getAttribute('data-ri'), 10)
+            let ci = parseInt(td.getAttribute('data-ci'), 10)
+            let row = vo.$_st.view[ri]
+            let cfg = vo.$_st.cfg
+            if (!cfg || isundefined(row) || !(ci >= 0 && ci < cfg.keys.length)) {
+                return null
+            }
+            return { ri, ci, key: cfg.keys[ci], row }
+        },
+
+        onClick: function(ev) {
+            let vo = this
+            let h = vo.hitCell(ev.target)
+            if (!h) {
+                return
+            }
+            let cfg = vo.$_st.cfg
+            cfg.cellClick(h.key, h.row)
+            cfg.rowClick(h.key, h.row)
+        },
+
+        onDbClick: function(ev) {
+            let vo = this
+            let h = vo.hitCell(ev.target)
+            if (!h) {
+                return
+            }
+            let cfg = vo.$_st.cfg
+            cfg.cellDbClick(h.key, h.row)
+            cfg.rowDbClick(h.key, h.row)
+        },
+
+        onMouseOver: function(ev) {
+            let vo = this
+            let st = vo.$_st
+            let hv = st.hover
+            let h = vo.hitCell(ev.target)
+            if (!h) {
+                vo.leaveTable()
+                return
+            }
+            let cfg = st.cfg
+
+            //cellMouseEnter, 要觸發enter前先觸發leave
+            let cellId = `${h.ri}:${h.ci}`
+            if (hv.cell !== cellId) {
+                vo.emitCellMouseLeaves()
+                let field = cloneDeep(h.key)
+                let data = cloneDeep(h.row)
+                hv.cell = cellId
+                cfg.cellMouseEnter(field, data)
+                hv.cellLeaves.push({ field, data })
+            }
+
+            //rowMouseEnter, 滑鼠最初移入之欄位作為key
+            if (hv.row !== h.ri) {
+                vo.emitRowMouseLeaves()
+                let field = cloneDeep(h.key)
+                let data = cloneDeep(h.row)
+                hv.row = h.ri
+                cfg.rowMouseEnter(field, data)
+                hv.rowLeaves.push({ field, data })
+            }
+
+        },
+
+        emitCellMouseLeaves: function() {
+            let vo = this
+            let st = vo.$_st
+            let hv = st.hover
+            let ls = hv.cellLeaves
+            hv.cellLeaves = []
+            if (!st.cfg) {
+                return
+            }
+            for (let v of ls) {
+                st.cfg.cellMouseLeave(cloneDeep(v.field), cloneDeep(v.data))
+            }
+        },
+
+        emitRowMouseLeaves: function() {
+            let vo = this
+            let st = vo.$_st
+            let hv = st.hover
+            let ls = hv.rowLeaves
+            hv.rowLeaves = []
+            if (!st.cfg) {
+                return
+            }
+            for (let v of ls) {
+                st.cfg.rowMouseLeave(cloneDeep(v.field), cloneDeep(v.data))
+            }
+        },
+
+        leaveTable: function() {
+            let vo = this
+            let hv = vo.$_st.hover
+            vo.emitCellMouseLeaves()
+            vo.emitRowMouseLeaves()
+            hv.cell = null
+            hv.row = null
+        },
+
+        resetHover: function() {
+            //列序或內容改變時, 先送出離開事件再清空, 使下一次移入重新觸發
+            let vo = this
+            vo.leaveTable()
+        },
+
+        getNowData: function() {
+            //同w-aggrid-vue之getNowData: 經filterall過濾後之原順序(不受排序影響), 依keys(含隱藏欄)提取之深拷貝
+            //各列以w-component-vue之pickRowsByKeys提取: 鍵名為'__proto__'時亦為自有鍵(值保留, 列之原型為Object.prototype)
+            let vo = this
+            let st = vo.$_st
+            if (!st.cfg) {
+                return []
+            }
+            return pickRowsByKeys(cloneDeep(st.filtered), st.cfg.keys)
+        },
+
+        getDisplayData: function() {
+            //同w-aggrid-vue之getDisplayData: 畫面上之順序(過濾與排序後), 依顯示中之欄位提取之深拷貝(同getNowData以pickRowsByKeys提取)
+            let vo = this
+            let st = vo.$_st
+            if (!st.cfg) {
+                return []
+            }
+            return pickRowsByKeys(cloneDeep(st.view), vo.getDisplayDataKeys())
+        },
+
+        getDisplayDataKeys: function() {
+            //同w-aggrid-vue之getDisplayDataKeys: 顯示中之欄位keys(不含隱藏欄), 依畫面欄序
+            let vo = this
+            let st = vo.$_st
+            if (!st.cfg) {
+                return []
+            }
+            return st.cols.map((c) => c.key)
+        },
+
+    },
+}
+</script>
+
+<style>
+.CompCssWSmptableVue {
+    --wst-bg: #fff;
+    --wst-head-bg: #fff;
+    --wst-text: #222b35;
+    --wst-muted: #56616c;
+    --wst-border: #e0e4e9;
+    --wst-rule: #edf0f3;
+    --wst-control: #c8cfd6;
+    --wst-hover-bg: #f8f9fb;
+    --wst-focus: #56616c;
+    position: relative;
+}
+.CompCssWSmptableVue .wst-scroller {
+    position: relative;
+    overflow: auto;
+    box-sizing: border-box;
+    background: var(--wst-bg);
+}
+.CompCssWSmptableVue .wst-table {
+    border-collapse: separate; /* sticky表頭須用separate才保留下框線 */
+    border-spacing: 0;
+    table-layout: fixed;
+    font-size: 13px;
+    color: var(--wst-text);
+}
+.CompCssWSmptableVue .wst-table th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--wst-head-bg);
+    font-weight: 600;
+    font-size: 12px;
+    color: var(--wst-muted);
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--wst-border);
+    white-space: nowrap;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+.CompCssWSmptableVue .wst-hbtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    vertical-align: middle;
+    cursor: pointer;
+    transition: color .15s cubic-bezier(.2, .7, .3, 1);
+}
+.CompCssWSmptableVue .wst-hbtn-static {
+    cursor: default;
+}
+.CompCssWSmptableVue .wst-hbtn:focus-visible {
+    outline: 2px solid var(--wst-focus);
+    outline-offset: 2px;
+    border-radius: 2px;
+}
+.CompCssWSmptableVue .wst-htext {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.CompCssWSmptableVue .wst-sa {
+    display: inline-flex;
+    flex: 0 0 auto;
+    color: var(--wst-control);
+    transition: color .15s cubic-bezier(.2, .7, .3, 1);
+}
+.CompCssWSmptableVue .wst-hbtn.on {
+    color: var(--wst-text);
+}
+.CompCssWSmptableVue .wst-hbtn.on .wst-sa {
+    color: var(--wst-text);
+}
+@media (hover: hover) {
+    .CompCssWSmptableVue .wst-hbtn:not(.on):not(.wst-hbtn-static):hover {
+        color: var(--wst-text);
+    }
+    .CompCssWSmptableVue .wst-hbtn:not(.on):not(.wst-hbtn-static):hover .wst-sa {
+        color: var(--wst-muted);
+    }
+}
+.CompCssWSmptableVue .wst-table td {
+    padding: 0 10px;
+    border-bottom: 1px solid var(--wst-rule);
+    white-space: nowrap;
+    overflow: hidden;
+    font-variant-numeric: tabular-nums;
+    box-sizing: border-box;
+}
+.CompCssWSmptableVue .wst-cell {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.CompCssWSmptableVue .wst-row:hover > td {
+    background: var(--wst-hover-bg);
+}
+.CompCssWSmptableVue .wst-table tr.wst-sp > td {
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+.CompCssWSmptableVue .wst-empty {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--wst-muted);
+    font-size: 13px;
+    pointer-events: none;
+}
+.CompCssWSmptableVue .wst-measure {
+    position: absolute;
+    left: -99999px;
+    top: 0;
+    visibility: hidden;
+    pointer-events: none;
+    white-space: nowrap;
+}
+</style>

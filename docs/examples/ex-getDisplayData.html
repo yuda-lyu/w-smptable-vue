@@ -1,0 +1,152 @@
+<!doctype html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="zh-tw">
+<head>
+    <meta http-equiv="content-type" content="text/html; charset=UTF-8" />
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, minimal-ui"
+    />
+    <meta http-equiv="X-UA-Compatible" content="ie=edge" />
+    <title>example for getDisplayData</title>
+
+    <!-- @babel/polyfill -->
+    <script
+        nomodule
+        src="https://cdn.jsdelivr.net/npm/@babel/polyfill/dist/polyfill.min.js"
+    ></script>
+
+    <!-- vue -->
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.x/dist/vue.min.js"></script>
+
+    <!-- extractHtml已自動添加@babel/polyfill與vue -->
+
+    <!-- w-smptable-vue -->
+    <script src="../dist/w-smptable-vue.umd.js"></script>
+
+    <!-- wsemi, 範例以window.wsemi取用(例如千分位cfinancial) -->
+    <script src="https://yuda-lyu.github.io/wsemi/dist/wsemi.umd.js"></script>
+
+    <style>
+  .item-link {
+    display: inline-block;
+    margin: 10px 10px 0px 0px;
+    padding: 5px 10px;
+    font-size: 0.8rem;
+    color: #fff;
+    background-color: #443a65;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .bkh {
+    /* 寬 */
+    padding: 20px;
+  }
+  @media screen and (max-width: 800px) {
+    /* 中 */
+    .bkh {
+      padding: 10px;
+    }
+  }
+  @media screen and (max-width: 400px) {
+    /* 窄 */
+    .bkh {
+      padding: 5px;
+    }
+  }
+  .bkp {
+    /* 寬 */
+    padding: 0px 20px;
+  }
+  @media screen and (max-width: 800px) {
+    /* 中 */
+    .bkp {
+      padding: 0px 10px;
+    }
+  }
+  @media screen and (max-width: 400px) {
+    /* 窄 */
+    .bkp {
+      padding: 0px 5px;
+    }
+  }
+    </style>
+</head>
+<body
+    style="font-family:'Microsoft JhengHei','Avenir','Helvetica'; padding:0px; margin:0px;"
+>
+    <div id="app" class="bkh" style>
+        <div class="bkh">
+            <div style="font-size:1.5rem;">getDisplayData</div>
+            <a
+                href="//yuda-lyu.github.io/w-smptable-vue/examples/ex-getDisplayData.html"
+                target="_blank"
+                class="item-link"
+            >example</a>
+            <a
+                href="//github.com/yuda-lyu/w-smptable-vue/blob/master/docs/examples/ex-getDisplayData.html"
+                target="_blank"
+                class="item-link"
+            >code</a>
+        </div>
+
+        <div class="bkp">
+            <div style="padding-bottom:10px;">
+                <button @click="showNow">getNowData</button>
+                <button @click="showDisplay">getDisplayData</button>
+            </div>
+
+            <div style="padding-bottom:40px;">
+                <w-smptable-vue ref="rftable" style="width:620px;" :opt="opt"></w-smptable-vue>
+
+                <pre style="font-size:10pt;">{{ msg }}</pre>
+            </div>
+        </div>
+    </div>
+
+    <script>
+  //install
+  Vue.component("w-smptable-vue", window["w-smptable-vue"]);
+
+  //initialize
+  new Vue({
+    el: "#app",
+
+    data: function() {
+      return {
+        msg: "",
+        opt: {
+          keys: ["make", "model", "price"],
+          kpHeadHide: {
+            model: true
+          },
+          rows: [
+            { make: "Toyota", model: "Celica", price: 35000 },
+            { make: "Ford", model: "Mondeo", price: 32000 },
+            { make: "Porsche", model: "Boxter", price: 72000 }
+          ]
+        }
+      };
+    },
+    mounted: function() {
+      return {};
+    },
+    computed: {},
+    methods: {
+      showNow: function() {
+        let vo = this;
+        vo.msg = "getNowData: " + JSON.stringify(vo.$refs.rftable.getNowData());
+      },
+
+      showDisplay: function() {
+        let vo = this;
+        vo.msg =
+          "getDisplayData: " +
+          JSON.stringify(vo.$refs.rftable.getDisplayData()) +
+          "\ngetDisplayDataKeys: " +
+          JSON.stringify(vo.$refs.rftable.getDisplayDataKeys());
+      }
+    }
+  });
+    </script>
+</body>
+</html>
