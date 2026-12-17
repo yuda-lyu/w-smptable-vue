@@ -29,7 +29,7 @@
 <nav >
     
     
-    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-WSmptableVue.html">WSmptableVue</a></li></ul><h3>Global</h3><ul><li><a href="global.html#CELL_PAD_X">CELL_PAD_X</a></li><li><a href="global.html#COL_W_FLOOR">COL_W_FLOOR</a></li><li><a href="global.html#DEFAULT_SORTING_ORDER">DEFAULT_SORTING_ORDER</a></li><li><a href="global.html#DEF_ROW_HEIGHT">DEF_ROW_HEIGHT</a></li><li><a href="global.html#HEAD_ICON_W">HEAD_ICON_W</a></li><li><a href="global.html#OPT_KEYS">OPT_KEYS</a></li><li><a href="global.html#TAG">TAG</a></li><li><a href="global.html#calcColWidth">calcColWidth</a></li><li><a href="global.html#calcVisibleRange">calcVisibleRange</a></li><li><a href="global.html#defaultComparator">defaultComparator</a></li><li><a href="global.html#fitColWidths">fitColWidths</a></li><li><a href="global.html#getCellInfo">getCellInfo</a></li><li><a href="global.html#getComparator">getComparator</a></li><li><a href="global.html#getLangText">getLangText</a></li><li><a href="global.html#getNextOrder">getNextOrder</a></li><li><a href="global.html#isSortingOrder">isSortingOrder</a></li><li><a href="global.html#normalizeOpt">normalizeOpt</a></li><li><a href="global.html#sortRows">sortRows</a></li></ul>
+    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-WSmptableVue.html">WSmptableVue</a></li></ul><h3>Global</h3><ul><li><a href="global.html#CELL_PAD_X">CELL_PAD_X</a></li><li><a href="global.html#COL_W_FLOOR">COL_W_FLOOR</a></li><li><a href="global.html#DEFAULT_SORTING_ORDER">DEFAULT_SORTING_ORDER</a></li><li><a href="global.html#DEF_ROW_HEIGHT">DEF_ROW_HEIGHT</a></li><li><a href="global.html#FONT_SIG_PROPS">FONT_SIG_PROPS</a></li><li><a href="global.html#HEAD_ICON_W">HEAD_ICON_W</a></li><li><a href="global.html#OPT_KEYS">OPT_KEYS</a></li><li><a href="global.html#TAG">TAG</a></li><li><a href="global.html#calcColWidth">calcColWidth</a></li><li><a href="global.html#calcScaleX">calcScaleX</a></li><li><a href="global.html#calcVisibleRange">calcVisibleRange</a></li><li><a href="global.html#defaultComparator">defaultComparator</a></li><li><a href="global.html#fitColWidths">fitColWidths</a></li><li><a href="global.html#getCellInfo">getCellInfo</a></li><li><a href="global.html#getComparator">getComparator</a></li><li><a href="global.html#getFontSig">getFontSig</a></li><li><a href="global.html#getLangText">getLangText</a></li><li><a href="global.html#getNextOrder">getNextOrder</a></li><li><a href="global.html#isSortingOrder">isSortingOrder</a></li><li><a href="global.html#normalizeOpt">normalizeOpt</a></li><li><a href="global.html#sortRows">sortRows</a></li><li><a href="global.html#unscaleWidth">unscaleWidth</a></li><li><a href="global.html#vnodesText">vnodesText</a></li></ul>
     
 </nav>
 
@@ -393,6 +393,93 @@
 
         
             
+<h4 class="name" id="FONT_SIG_PROPS"><span class="type-signature"></span>FONT_SIG_PROPS<span class="type-signature"></span></h4>
+
+
+
+
+
+<dl class="details">
+    
+    <dt class="tag-description">Description:</dt>
+    <dd class="tag-description"><ul class="dummy"><li><p>影響一段文字之寬度(字型、字距、大小寫轉換、書寫方向、縮放)之CSS屬性(kebab-case)，量測欄寬時以其computed值為字寬快取之鍵:
+此表為字寬快取之簽章，只有這些屬性之computed值皆相同之儲存格樣式才共用同一份快取(如只改文字色或底色者與無樣式者共用)</p>
+<p>依據:</p>
+<ol>
+<li>CSS Fonts Module Level 4(W3C)之font簡寫及其全部longhand: font-family、font-size、font-size-adjust、font-style、font-weight、font-stretch、font-optical-sizing、font-variation-settings、font-feature-settings、font-kerning、font-language-override、font-palette、font-synthesis-<em>、font-variant-</em></li>
+<li>CSS Text Module Level 3與Level 4(W3C)之間距與轉換: letter-spacing、word-spacing、text-transform、text-rendering、tab-size、text-autospace、text-spacing-trim</li>
+<li>CSS Writing Modes(W3C): writing-mode、text-orientation</li>
+<li>Chromium之非標準屬性: zoom、-webkit-text-security、text-size-adjust</li>
+<li>以本機Chromium實測(e2e-colwidth CW8): 逐一對全部computed屬性設定候選值(數字、長度、關鍵字等)，單獨改變一段文字寬度者為font-family、font-kerning、font-size、font-size-adjust、font-stretch、font-style、font-variant-caps、font-variant-emoji、font-variant-numeric、font-weight、letter-spacing、text-transform、word-spacing、writing-mode、zoom、-webkit-text-security(及其簡寫與別名)，皆在此表內(不在此表者另有處置: transform、scale、rotate不改變版面寬度，量測時以none取代)</li>
+</ol>
+<p>此表之外而影響欄寬者見README〈欄寬與DOM結構〉之限制: 儲存格之盒模型(padding、border、width)等不屬文字寬度者不計</p></li></ul></dd>
+    
+
+    
+    <dt class="tag-source">Source:</dt>
+    <dd class="tag-source"><ul class="dummy"><li>
+        <a href="viewCore.mjs.html">viewCore.mjs</a>, <a href="viewCore.mjs.html#line42">line 42</a>
+    </li></ul></dd>
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+</dl>
+
+
+
+
+
+<div class="description usertext">
+    <p>影響一段文字之寬度(字型、字距、大小寫轉換、書寫方向、縮放)之CSS屬性(kebab-case)，量測欄寬時以其computed值為字寬快取之鍵:
+此表為字寬快取之簽章，只有這些屬性之computed值皆相同之儲存格樣式才共用同一份快取(如只改文字色或底色者與無樣式者共用)</p>
+<p>依據:</p>
+<ol>
+<li>CSS Fonts Module Level 4(W3C)之font簡寫及其全部longhand: font-family、font-size、font-size-adjust、font-style、font-weight、font-stretch、font-optical-sizing、font-variation-settings、font-feature-settings、font-kerning、font-language-override、font-palette、font-synthesis-<em>、font-variant-</em></li>
+<li>CSS Text Module Level 3與Level 4(W3C)之間距與轉換: letter-spacing、word-spacing、text-transform、text-rendering、tab-size、text-autospace、text-spacing-trim</li>
+<li>CSS Writing Modes(W3C): writing-mode、text-orientation</li>
+<li>Chromium之非標準屬性: zoom、-webkit-text-security、text-size-adjust</li>
+<li>以本機Chromium實測(e2e-colwidth CW8): 逐一對全部computed屬性設定候選值(數字、長度、關鍵字等)，單獨改變一段文字寬度者為font-family、font-kerning、font-size、font-size-adjust、font-stretch、font-style、font-variant-caps、font-variant-emoji、font-variant-numeric、font-weight、letter-spacing、text-transform、word-spacing、writing-mode、zoom、-webkit-text-security(及其簡寫與別名)，皆在此表內(不在此表者另有處置: transform、scale、rotate不改變版面寬度，量測時以none取代)</li>
+</ol>
+<p>此表之外而影響欄寬者見README〈欄寬與DOM結構〉之限制: 儲存格之盒模型(padding、border、width)等不屬文字寬度者不計</p>
+</div>
+
+
+
+
+
+
+
+
+        
+            
 <h4 class="name" id="HEAD_ICON_W"><span class="type-signature"></span>HEAD_ICON_W<span class="type-signature"></span></h4>
 
 
@@ -620,7 +707,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="viewCore.mjs.html">viewCore.mjs</a>, <a href="viewCore.mjs.html#line110">line 110</a>
+        <a href="viewCore.mjs.html">viewCore.mjs</a>, <a href="viewCore.mjs.html#line195">line 195</a>
     </li></ul></dd>
     
 
@@ -988,6 +1075,260 @@
 
     
 
+    <h4 class="name" id="calcScaleX"><span class="type-signature"></span>calcScaleX<span class="signature">(rectW, layoutW, rectH<span class="signature-attributes">opt</span>)</span><span class="type-signature"> &rarr; {Number|null}</span></h4>
+
+    
+
+
+
+
+<dl class="details">
+    
+    <dt class="tag-description">Description:</dt>
+    <dd class="tag-description"><ul class="dummy"><li><p>由量測用參考元素求祖先元素transform(如縮放中之對話框)之水平縮放比</p>
+<p>getBoundingClientRect之值含祖先元素之縮放，而欄寬為版面寬度(不含變形); 參考元素之版面寬度固定(offsetWidth，不含變形)，其矩形寬對版面寬之比即水平縮放比。僅處理縮放(含鏡射，取絕對值)與CSS zoom; 參考元素之版面高為0，純縮放下其矩形高恆為0，矩形高不為0代表祖先含旋轉(此時矩形寬為|cosθ|倍，依其還原會使欄寬爆量或塌陷)，一律不校正(回傳1，量得之寬同未校正); 斜切(skewX)不使矩形高不為0，僅依矩形寬還原其縮放部分，斜切造成之外接框誤差不校正</p></li></ul></dd>
+    
+
+    
+    <dt class="tag-source">Source:</dt>
+    <dd class="tag-source"><ul class="dummy"><li>
+        <a href="viewCore.mjs.html">viewCore.mjs</a>, <a href="viewCore.mjs.html#line78">line 78</a>
+    </li></ul></dd>
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+</dl>
+
+
+
+
+
+
+
+
+
+
+
+
+
+    <h5 class="h5-parameters">Parameters:</h5>
+    
+
+<table class="params">
+    <thead>
+    <tr>
+        
+        <th>Name</th>
+        
+
+        <th>Type</th>
+
+        
+        <th>Attributes</th>
+        
+
+        
+        <th>Default</th>
+        
+
+        <th class="last">Description</th>
+    </tr>
+    </thead>
+
+    <tbody>
+    
+
+        <tr>
+            
+                <td class="name"><code>rectW</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Number</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入參考元素之getBoundingClientRect().width(含變形)</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>layoutW</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Number</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入參考元素之版面寬度(offsetWidth，不含變形)</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>rectH</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Number</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>0</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入參考元素之getBoundingClientRect().height(含變形)，用以偵測旋轉</p></td>
+        </tr>
+
+    
+    </tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<h5 class="h5-returns">Returns:</h5>
+
+        
+<div class="param-desc">
+    <p>回傳縮放比; 與1之差小於1e-6者視為1(未縮放時量得之寬不再改動), 祖先含旋轉(矩形高對矩形寬之比大於1e-3)者為1(不校正), 無法求得時為null(兩者之一非正有限數: 祖先為display:none或縮放為0, 此時量得之寬皆為0, 不可寫入字寬快取)</p>
+</div>
+
+
+
+<dl class="param-type">
+    <dt>
+        Type
+    </dt>
+    <dd>
+        
+<span class="param-type">Number</span>
+|
+
+<span class="param-type">null</span>
+
+
+
+    </dd>
+</dl>
+
+    
+
+
+
+        
+            
+
+    
+
     <h4 class="name" id="calcVisibleRange"><span class="type-signature"></span>calcVisibleRange<span class="signature">(p)</span><span class="type-signature"> &rarr; {Object}</span></h4>
 
     
@@ -1005,7 +1346,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="viewCore.mjs.html">viewCore.mjs</a>, <a href="viewCore.mjs.html#line77">line 77</a>
+        <a href="viewCore.mjs.html">viewCore.mjs</a>, <a href="viewCore.mjs.html#line162">line 162</a>
     </li></ul></dd>
     
 
@@ -1516,7 +1857,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="viewCore.mjs.html">viewCore.mjs</a>, <a href="viewCore.mjs.html#line140">line 140</a>
+        <a href="viewCore.mjs.html">viewCore.mjs</a>, <a href="viewCore.mjs.html#line225">line 225</a>
     </li></ul></dd>
     
 
@@ -1723,7 +2064,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="viewCore.mjs.html">viewCore.mjs</a>, <a href="viewCore.mjs.html#line40">line 40</a>
+        <a href="viewCore.mjs.html">viewCore.mjs</a>, <a href="viewCore.mjs.html#line125">line 125</a>
     </li></ul></dd>
     
 
@@ -2148,6 +2489,164 @@
 |
 
 <span class="param-type">null</span>
+
+
+
+    </dd>
+</dl>
+
+    
+
+
+
+        
+            
+
+    
+
+    <h4 class="name" id="getFontSig"><span class="type-signature"></span>getFontSig<span class="signature">(cs)</span><span class="type-signature"> &rarr; {String}</span></h4>
+
+    
+
+
+
+
+<dl class="details">
+    
+    <dt class="tag-description">Description:</dt>
+    <dd class="tag-description"><ul class="dummy"><li><p>取得字寬快取之簽章: 依FONT_SIG_PROPS逐項讀取computed值串接，瀏覽器不支援之屬性讀得空字串(固定值，不影響比較)</p></li></ul></dd>
+    
+
+    
+    <dt class="tag-source">Source:</dt>
+    <dd class="tag-source"><ul class="dummy"><li>
+        <a href="viewCore.mjs.html">viewCore.mjs</a>, <a href="viewCore.mjs.html#line59">line 59</a>
+    </li></ul></dd>
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+</dl>
+
+
+
+
+
+
+
+
+
+
+
+
+
+    <h5 class="h5-parameters">Parameters:</h5>
+    
+
+<table class="params">
+    <thead>
+    <tr>
+        
+        <th>Name</th>
+        
+
+        <th>Type</th>
+
+        
+
+        
+
+        <th class="last">Description</th>
+    </tr>
+    </thead>
+
+    <tbody>
+    
+
+        <tr>
+            
+                <td class="name"><code>cs</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Object</span>
+
+
+
+            
+            </td>
+
+            
+
+            
+
+            <td class="description last"><p>輸入computed style物件(具getPropertyValue(name)方法，如getComputedStyle(el))</p></td>
+        </tr>
+
+    
+    </tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<h5 class="h5-returns">Returns:</h5>
+
+        
+<div class="param-desc">
+    <p>回傳簽章字串</p>
+</div>
+
+
+
+<dl class="param-type">
+    <dt>
+        Type
+    </dt>
+    <dd>
+        
+<span class="param-type">String</span>
 
 
 
@@ -3255,6 +3754,360 @@
 
 
         
+            
+
+    
+
+    <h4 class="name" id="unscaleWidth"><span class="type-signature"></span>unscaleWidth<span class="signature">(w, k)</span><span class="type-signature"> &rarr; {Number}</span></h4>
+
+    
+
+
+
+
+<dl class="details">
+    
+    <dt class="tag-description">Description:</dt>
+    <dd class="tag-description"><ul class="dummy"><li><p>將getBoundingClientRect量得之寬(含祖先元素之縮放)還原為版面寬度</p>
+<p>縮放比為1時原值回傳(未縮放者之量測值與還原前完全相同)</p></li></ul></dd>
+    
+
+    
+    <dt class="tag-source">Source:</dt>
+    <dd class="tag-source"><ul class="dummy"><li>
+        <a href="viewCore.mjs.html">viewCore.mjs</a>, <a href="viewCore.mjs.html#line106">line 106</a>
+    </li></ul></dd>
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+</dl>
+
+
+
+
+
+
+
+
+
+
+
+
+
+    <h5 class="h5-parameters">Parameters:</h5>
+    
+
+<table class="params">
+    <thead>
+    <tr>
+        
+        <th>Name</th>
+        
+
+        <th>Type</th>
+
+        
+
+        
+
+        <th class="last">Description</th>
+    </tr>
+    </thead>
+
+    <tbody>
+    
+
+        <tr>
+            
+                <td class="name"><code>w</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Number</span>
+
+
+
+            
+            </td>
+
+            
+
+            
+
+            <td class="description last"><p>輸入量得之寬</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>k</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Number</span>
+
+
+
+            
+            </td>
+
+            
+
+            
+
+            <td class="description last"><p>輸入縮放比(calcScaleX之回傳值，不可為null)</p></td>
+        </tr>
+
+    
+    </tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<h5 class="h5-returns">Returns:</h5>
+
+        
+<div class="param-desc">
+    <p>回傳版面寬度</p>
+</div>
+
+
+
+<dl class="param-type">
+    <dt>
+        Type
+    </dt>
+    <dd>
+        
+<span class="param-type">Number</span>
+
+
+
+    </dd>
+</dl>
+
+    
+
+
+
+        
+            
+
+    
+
+    <h4 class="name" id="vnodesText"><span class="type-signature"></span>vnodesText<span class="signature">(vnodes)</span><span class="type-signature"> &rarr; {String}</span></h4>
+
+    
+
+
+
+
+<dl class="details">
+    
+    <dt class="tag-description">Description:</dt>
+    <dd class="tag-description"><ul class="dummy"><li><p>取得vnode(Vue 2之scoped slot回傳值，vnode陣列或單一vnode)內之文字: 依文件順序取各文字節點(trim後非空者)，以換行串接；略過註解節點(v-if為假者)與元件節點，元素節點取其children</p>
+<p>供head-tooltip slot轉為原生title(title只能為文字)，結構(元素、樣式)不保留</p></li></ul></dd>
+    
+
+    
+    <dt class="tag-source">Source:</dt>
+    <dd class="tag-source"><ul class="dummy"><li>
+        <a href="viewCore.mjs.html">viewCore.mjs</a>, <a href="viewCore.mjs.html#line258">line 258</a>
+    </li></ul></dd>
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+</dl>
+
+
+
+
+
+
+
+
+
+
+
+
+
+    <h5 class="h5-parameters">Parameters:</h5>
+    
+
+<table class="params">
+    <thead>
+    <tr>
+        
+        <th>Name</th>
+        
+
+        <th>Type</th>
+
+        
+
+        
+
+        <th class="last">Description</th>
+    </tr>
+    </thead>
+
+    <tbody>
+    
+
+        <tr>
+            
+                <td class="name"><code>vnodes</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Array</span>
+|
+
+<span class="param-type">Object</span>
+|
+
+<span class="param-type">String</span>
+|
+
+<span class="param-type">null</span>
+|
+
+<span class="param-type">undefined</span>
+
+
+
+            
+            </td>
+
+            
+
+            
+
+            <td class="description last"><p>輸入vnode或vnode陣列(可巢狀)</p></td>
+        </tr>
+
+    
+    </tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<h5 class="h5-returns">Returns:</h5>
+
+        
+<div class="param-desc">
+    <p>回傳文字，無文字時為空字串</p>
+</div>
+
+
+
+<dl class="param-type">
+    <dt>
+        Type
+    </dt>
+    <dd>
+        
+<span class="param-type">String</span>
+
+
+
+    </dd>
+</dl>
+
+    
+
+
+
+        
     
 
     
@@ -3274,7 +4127,7 @@
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 17 2026 16:42:01 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 17 2026 22:35:34 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>
