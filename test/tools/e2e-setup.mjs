@@ -132,6 +132,49 @@ export function tableInfo(page, sel = '#t') {
 }
 
 
+//colFit, 各顯示欄之欄寬與其內容之實際寬度(由顯示中之 DOM 量得, 不經元件之量測表): 供預期欄寬之獨立算式
+//  colW: th 之寬; headW: 表頭內容(排序鈕或靜態標籤)之寬; textMax: 已繪製各列該欄儲存格文字之最大寬(有 cell-render 之 .sc 者取其文字之寬, 否則為儲存格內容之寬; Range 之矩形, 不受 text-overflow 截斷影響);
+//  contentMax: 已繪製各列該欄儲存格全部內容(含文字以外者)之最大寬; clipped: 已繪製之儲存格中內容被截斷(scrollWidth 大於 clientWidth)之數量; nRows: 已繪製之列數; cellPad: 儲存格 td 左右內距之合計
+export function colFit(page, sel = '#t') {
+    return page.evaluate((s) => {
+        let sc = document.querySelector(`${s} .wst-scroller`)
+        let ths = Array.from(sc.querySelectorAll('thead th'))
+        let trs = Array.from(sc.querySelectorAll('tbody tr.wst-row'))
+        let rangeW = (el) => {
+            let rg = document.createRange()
+            rg.selectNodeContents(el)
+            return rg.getBoundingClientRect().width
+        }
+        return ths.map((th, i) => {
+            let max = 0
+            let maxAll = 0
+            let clipped = 0
+            let pad = 0
+            for (let tr of trs) {
+                let td = tr.children[i]
+                let cell = td.querySelector('.wst-cell')
+                max = Math.max(max, rangeW(cell.querySelector('.sc') || cell))
+                maxAll = Math.max(maxAll, rangeW(cell))
+                if (cell.scrollWidth > cell.clientWidth + 0.5) {
+                    clipped++
+                }
+                let cs = getComputedStyle(td)
+                pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)
+            }
+            return {
+                colW: th.getBoundingClientRect().width,
+                headW: th.querySelector('.wst-hbtn').getBoundingClientRect().width,
+                textMax: max,
+                contentMax: maxAll,
+                clipped,
+                nRows: trs.length,
+                cellPad: pad,
+            }
+        })
+    }, sel)
+}
+
+
 //visibleRows, 捲動容器可視範圍內(表頭之下)之資料列: 各列之列索引與各格文字
 export function visibleRows(page, sel = '#t') {
     return page.evaluate((s) => {

@@ -319,11 +319,11 @@ describe('unit-normalizeOpt', function() {
         //spec: 以宿主給之鍵名查表不得讀到原型鏈上之成員(與 w-aggrid-vue 之 haskey 含原型不同, 刻意)
         //spec: 正規化後之各表以自有屬性寫入, 鍵名為'__proto__'時不改原型(role-coder-for-vue-ui §5)
         let keys = ['constructor', 'toString', '__proto__', 'x']
-        let { r, warns } = runSilent({ keys, rows: [], kpHead: {}, kpHeadSort: Object.create({ x: false }), kpCellFormat: {}, kpHeadWidth: {}, kpHeadSortingOrder: {} })
+        let { r, warns } = runSilent({ keys, rows: [], kpHead: {}, kpHeadSort: Object.create({ x: false }), kpCellFormat: {}, kpHeadWidth: {}, kpCellExtraWidth: Object.create({ x: 50 }), kpHeadSortingOrder: {} })
         assert.strictEqual(r.status, 'ok')
         assert.deepStrictEqual(warns, [])
         let c = r.cfg
-        let maps = ['kpHead', 'kpHeadWidth', 'kpHeadAlignH', 'kpHeadSort', 'kpHeadSortMethod', 'kpHeadHide', 'kpColStyle', 'kpCellFormat', 'kpCellAlignH', 'kpHeadSortingOrder']
+        let maps = ['kpHead', 'kpHeadWidth', 'kpCellExtraWidth', 'kpHeadAlignH', 'kpHeadSort', 'kpHeadSortMethod', 'kpHeadHide', 'kpColStyle', 'kpCellFormat', 'kpCellAlignH', 'kpHeadSortingOrder']
         for (let m of maps) {
             assert.strictEqual(Object.getPrototypeOf(c[m]), Object.prototype, `${m} 原型`)
             assert.deepStrictEqual(Object.keys(c[m]), keys, `${m} 自有鍵`)
@@ -335,6 +335,7 @@ describe('unit-normalizeOpt', function() {
             assert.strictEqual(c.kpCellFormat[k], null, k)
             assert.strictEqual(c.kpColStyle[k], null, k)
             assert.strictEqual(c.kpHeadWidth[k], undefined, k)
+            assert.strictEqual(c.kpCellExtraWidth[k], 0, `${k}(繼承之 x 不採用, 取 0)`)
             assert.strictEqual(c.kpHeadAlignH[k], 'center', k)
             assert.deepStrictEqual(c.kpHeadSortingOrder[k], ['asc', 'desc', null], k)
         }
@@ -471,6 +472,7 @@ describe('unit-normalizeOpt', function() {
             defHeadMinWidth: 'x',
             defHeadMaxWidth: 'x',
             kpHeadWidth: { a: 'x' },
+            kpCellExtraWidth: { a: -1 },
             defHeadAlignH: 'mid',
             kpHeadAlignH: { a: 1 },
             defHeadSort: 'y',
@@ -508,6 +510,7 @@ describe('unit-normalizeOpt', function() {
             `${P} invalid opt.defHeadMinWidth: must be a valid number, using default null`,
             `${P} invalid opt.defHeadMaxWidth: must be a valid number, using default null`,
             `${P} invalid opt.kpHeadWidth[<key>]: must be a valid number, ignored`,
+            `${P} invalid opt.kpCellExtraWidth[<key>]: must be a non-negative number, using default 0`,
             `${P} invalid opt.defHeadAlignH: must be one of 'left', 'center', 'right', using default 'center'`,
             `${P} invalid opt.kpHeadAlignH[<key>]: must be one of 'left', 'center', 'right', using default opt.defHeadAlignH`,
             `${P} invalid opt.defHeadSort: must be a boolean, using default true`,
@@ -619,7 +622,7 @@ describe('unit-normalizeOpt', function() {
         //spec: R10 結果物件以自有屬性寫入(與一般指派所得之屬性同: writable、enumerable、configurable 皆 true); JSDoc: status 非 'ok' 時 cfg 為 null
         let r = normalizeOpt({ keys: ['a', '__proto__'], rows: [], localeText: { noRowsToShow: 'N' } })
         assert.strictEqual(r.status, 'ok')
-        let tables = ['kpHead', 'kpHeadWidth', 'kpHeadAlignH', 'kpHeadSort', 'kpHeadSortMethod', 'kpHeadHide', 'kpColStyle', 'kpCellFormat', 'kpCellAlignH', 'kpHeadSortingOrder']
+        let tables = ['kpHead', 'kpHeadWidth', 'kpCellExtraWidth', 'kpHeadAlignH', 'kpHeadSort', 'kpHeadSortMethod', 'kpHeadHide', 'kpColStyle', 'kpCellFormat', 'kpCellAlignH', 'kpHeadSortingOrder']
         for (let m of tables) {
             assert.strictEqual(Object.getPrototypeOf(r.cfg[m]), Object.prototype, `${m} 原型`)
             for (let k of ['a', '__proto__']) {
@@ -668,6 +671,7 @@ describe('unit-normalizeOpt', function() {
             rows: [{ a: 1, b: 2 }],
             kpHead: spy('kpHead', { a: 'A', b: 'B' }),
             kpHeadWidth: spy('kpHeadWidth', { a: 'x', b: 90 }),
+            kpCellExtraWidth: spy('kpCellExtraWidth', { a: 'x', b: 5 }),
             kpRowStyle: spy('kpRowStyle', { a: 1, b: () => ({}) }),
             localeText: spy('localeText', { noRowsToShow: 1, noRowsToShowFiltered: 'F' }),
             sortInit: spy('sortInit', { key: 'a', order: 'asc' }),
@@ -676,7 +680,7 @@ describe('unit-normalizeOpt', function() {
         let of = (name) => log.filter((s) => s.startsWith(`${name}.`)).map((s) => s.slice(name.length + 1))
         assert.deepStrictEqual(of('opt'), [
             'keys', 'rows',
-            'kpHead', 'defHeadMinWidth', 'defHeadMaxWidth', 'kpHeadWidth',
+            'kpHead', 'defHeadMinWidth', 'defHeadMaxWidth', 'kpHeadWidth', 'kpCellExtraWidth',
             'defHeadAlignH', 'kpHeadAlignH', 'defHeadSort', 'kpHeadSort', 'defHeadSortMethod', 'kpHeadSortMethod',
             'kpHeadHide', 'kpRowStyle', 'kpColStyle',
             'defCellAlignH', 'kpCellAlignH', 'kpCellFormat',
@@ -695,6 +699,7 @@ describe('unit-normalizeOpt', function() {
         }
         lastIsDebug('kpHead', ['a', 'b'])
         lastIsDebug('kpHeadWidth', ['a', 'b'])
+        lastIsDebug('kpCellExtraWidth', ['a', 'b'])
         lastIsDebug('kpRowStyle', ['a', 'b'])
         lastIsDebug('localeText', ['noRowsToShow', 'noRowsToShowFiltered'])
         lastIsDebug('sortInit', ['key', 'order'])
@@ -746,6 +751,7 @@ describe('unit-normalizeOpt', function() {
         let { r, msgs } = runDebug(base({
             kpHead: { a: 'A', b: 2 },
             kpHeadWidth: { a: 90, b: '80' },
+            kpCellExtraWidth: { a: 0, b: '40.5' },
             kpHeadHide: { a: true, b: false },
             kpRowStyle: { a: fr },
             kpColStyle: { a: fc, b: fc },
@@ -765,6 +771,7 @@ describe('unit-normalizeOpt', function() {
         assert.strictEqual(r.cfg.rowMouseLeave, cb)
         assert.strictEqual(r.cfg.sortChange, cb)
         assert.deepStrictEqual(r.cfg.kpHeadWidth, { a: 90, b: 80 })
+        assert.deepStrictEqual(r.cfg.kpCellExtraWidth, { a: 0, b: 40.5 })
         assert.deepStrictEqual(r.cfg.kpHeadSortingOrder, { a: ['desc', null], b: ['asc', 'desc', null] })
         assert.deepStrictEqual(r.cfg.sortInit, { key: 'b', order: 'desc' })
     })
@@ -789,6 +796,62 @@ describe('unit-normalizeOpt', function() {
         let { r, msgs } = runDebug(base({ sortInit: { key: 'a', order: 'up' } }))
         assert.strictEqual(r.cfg.sortInit, null)
         assert.strictEqual(msgs.length, 1)
+    })
+
+    it('NO29 kpCellExtraWidth 為非負有限數(數字或十進位數字字串): 未給取 0; 有效者取 Number 之值; 無效者取 0 並於 debug 時提示一次(固定詞彙, 不含值)', function() {
+        //spec: JSDoc opt.kpCellExtraWidth —— 各 key 之值須為非負有限數(可為十進位數字字串), 預設 0, 無效時用 0
+        //未給(opt 無此鍵、per-key 物件無此 key)
+        for (let o of [base(), base({ kpCellExtraWidth: {} }), base({ kpCellExtraWidth: { zz: 5 } })]) {
+            let { r, msgs } = runDebug(o)
+            assert.deepStrictEqual(r.cfg.kpCellExtraWidth, { a: 0, b: 0 })
+            assert.deepStrictEqual(msgs, [])
+        }
+        //有效值(含界線 0、極小正數、小數、前後空白、科學記號、整數字串)
+        let okCases = [[0, 0], ['0', 0], [5, 5], ['12', 12], [0.5, 0.5], ['.5', 0.5], [' 7 ', 7], ['1e2', 100], [Number.MIN_VALUE, Number.MIN_VALUE], [1e300, 1e300], [-0, 0], ['-0', 0]]
+        for (let [v, exp] of okCases) {
+            let { r, msgs } = runDebug(base({ kpCellExtraWidth: { a: v, b: 3 } }))
+            assert.strictEqual(r.cfg.kpCellExtraWidth.a + 0, exp, `a=${String(v)}`) //+0: 使 -0 與 0 同值
+            assert.ok(Number.isFinite(r.cfg.kpCellExtraWidth.a) && r.cfg.kpCellExtraWidth.a >= 0)
+            assert.strictEqual(r.cfg.kpCellExtraWidth.b, 3)
+            assert.deepStrictEqual(msgs, [], `a=${String(v)} 有效者不提示`)
+        }
+        //無效值: 取 0, 提示恰一則(訊息之鍵為常數 <key>, 不含值)
+        let badCases = [-1, -0.001, '-5', 'abc', '', ' ', '0x10', '0b1', '1e400', Infinity, -Infinity, NaN, 'Infinity', 'NaN', true, false, [], [5], {}, () => 5, Symbol('s'), 10n, CANARY]
+        for (let v of badCases) {
+            let name = typeof v === 'symbol' ? 'symbol' : String(v)
+            let { r, msgs } = runDebug(base({ kpCellExtraWidth: { a: v, b: 3 } }))
+            assert.strictEqual(r.cfg.kpCellExtraWidth.a, 0, `a=${name} 取 0`)
+            assert.strictEqual(r.cfg.kpCellExtraWidth.b, 3, '同表之有效鍵不受影響')
+            assert.deepStrictEqual(msgs, [`${P} invalid opt.kpCellExtraWidth[<key>]: must be a non-negative number, using default 0`], `a=${name}`)
+            assert.ok(!JSON.stringify(msgs).includes(CANARY), '提示不含值')
+        }
+        //null、undefined 視為未給(同其他 per-key 項之 getOptReader 慣例): 取 0, 不提示
+        for (let v of [null, undefined]) {
+            let { r, msgs } = runDebug(base({ kpCellExtraWidth: { a: v, b: 3 } }))
+            assert.strictEqual(r.cfg.kpCellExtraWidth.a, 0, `a=${v}`)
+            assert.deepStrictEqual(msgs, [], `a=${v} 視為未給`)
+        }
+        //表本身非一般物件: 全部取 0, 提示表本身一則(沿用 readMap 之描述)
+        for (let v of [5, 'x', [1, 2], true, () => 1]) {
+            let { r, msgs } = runDebug(base({ kpCellExtraWidth: v }))
+            assert.deepStrictEqual(r.cfg.kpCellExtraWidth, { a: 0, b: 0 })
+            assert.deepStrictEqual(msgs, [`${P} invalid opt.kpCellExtraWidth: must be an object, using default {}`])
+        }
+        //讀取即拋錯之 per-key 值(存取器): 視為無效取 0, 不拋錯
+        let o = { keys: ['a', 'b'], rows: [], kpCellExtraWidth: { b: 2 } }
+        Object.defineProperty(o.kpCellExtraWidth, 'a', {
+            enumerable: true,
+            get() {
+                throw new Error(CANARY)
+            },
+        })
+        let { r: r2, msgs: m2 } = runDebug(o)
+        assert.deepStrictEqual(r2.cfg.kpCellExtraWidth, { a: 0, b: 2 })
+        assert.ok(!JSON.stringify(m2).includes(CANARY))
+        //無 debug 時一律靜默
+        let { r: r3, warns } = runSilent(base({ kpCellExtraWidth: { a: -1, b: 'x' } }))
+        assert.deepStrictEqual(r3.cfg.kpCellExtraWidth, { a: 0, b: 0 })
+        assert.deepStrictEqual(warns, [])
     })
 
 })

@@ -1,6 +1,6 @@
 {
   "name": "w-smptable-vue",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "以虛擬捲動呈現全部資料列並可排序之輕量Vue2表格元件",
   "main": "dist/w-smptable-vue.umd.js",
   "dependencies": {

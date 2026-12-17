@@ -40,6 +40,7 @@
                             <button
                                 type="button"
                                 :class="['wst-hbtn', getSortState(c) !== '' ? 'on' : '']"
+                                :title="getHeadTitle(c)"
                                 @click="onClickHead(c)"
                                 v-if="c.sortable"
                             >
@@ -52,6 +53,7 @@
                             </button>
                             <span
                                 class="wst-hbtn wst-hbtn-static"
+                                :title="getHeadTitle(c)"
                                 v-else
                             >
                                 <span class="wst-htext"><WstVNodes :vnodes="renderHead(c)" v-if="hasSlot('head-render')"></WstVNodes><template v-else>{{ c.head }}</template></span>
@@ -115,6 +117,7 @@
             class="wst-measure"
             aria-hidden="true"
         >
+            <div class="wst-measure-ref" ref="mref"></div>
             <table class="wst-table">
                 <thead>
                     <tr>
@@ -122,7 +125,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <tr>
+                    <tr ref="mtr">
                         <td><div class="wst-cell" ref="mtd"></div></td>
                     </tr>
                 </tbody>
@@ -150,7 +153,7 @@ import normalizeOpt from './normalizeOpt.mjs'
 import filterRowsByAll from 'w-component-vue/src/js/filterRowsByAll.mjs'
 import pickRowsByKeys from 'w-component-vue/src/js/pickRowsByKeys.mjs'
 import { sortRows, getNextOrder } from './sortCore.mjs'
-import { getCellInfo, calcVisibleRange, calcColWidth, fitColWidths } from './viewCore.mjs'
+import { getCellInfo, calcVisibleRange, calcColWidth, fitColWidths, getFontSig, calcScaleX, unscaleWidth, vnodesText } from './viewCore.mjs'
 
 
 //診斷輸出: 本檔一切console輸出皆經單一出口st.diag(wsemi getDiag, 跨套件規格〈診斷輸出與遮罩〉D1), 不直接呼叫console
@@ -214,8 +217,10 @@ let STYLE_POINTER = { cursor: 'pointer' }
  * @vue-prop {Number} [opt.defHeadMinWidth=null] 輸入cell預設最小寬度數字(px)，須為有限數(可為數字字串)，預設為null
  * @vue-prop {Number} [opt.defHeadMaxWidth=null] 輸入cell預設最大寬度數字(px)，須為有限數(可為數字字串)，預設為null
  * @vue-prop {Object} [opt.kpHeadWidth={}] 輸入key對應cell之寬度物件(px)，值須為有限數(可為數字字串)，預設各key值為undefined；未給之欄依全部列之顯示文字(有kpCellFormat者用其結果)量測一次後固定(不同於w-aggrid-vue之預設200px)，給予之欄不量測(大量列時可免量測之成本)，欄位使用cell-render或head-render slot時建議給予
+ * @vue-prop {Object} [opt.kpCellExtraWidth={}] 輸入key對應cell之額外寬度物件(px)，值須為非負有限數(可為十進位數字字串)，預設各key值為0，無效時用0(本元件新增之鍵)；加於該欄儲存格最大文字寬之後再計欄寬，供cell-render slot或kpColStyle之內距、邊框等於量測時未計入之內容寬度補足(例如slot內另有40px之圖示，給予40)；不加於表頭寬，不加於有給予kpHeadWidth之欄，無資料列時不加
  * @vue-slot {Object} cell-render 輸入cell之渲染slot，slot props為{ value, valueFormatted, key, row }，valueFormatted僅於該欄有kpCellFormat時給予(否則為undefined)；內容超過列高者被裁切
  * @vue-slot {Object} head-render 輸入head之渲染slot，slot props為{ value, key }，排序圖示仍顯示於其右側
+ * @vue-slot {Object} head-tooltip 輸入head之提示slot(slot名稱與slot props之value、key同w-aggrid-vue)，slot props為{ value, key, order }，order為該欄目前之排序方向'asc'、'desc'或null(未排序、循環至不排序，本元件新增之屬性)；本元件取slot內容之文字(各非空文字節點為一行，以換行相接；註解與元件節點略過，元素結構與樣式不保留)設為表頭按鈕(不可排序之欄為表頭文字)之原生title，不同於w-aggrid-vue顯示HTML提示框；文字為空時不設title；排序改變時重新取得；slot拋錯時不設title並於console提示一次(不含錯誤文字)
  * @vue-prop {String} [opt.defHeadAlignH='center'] 輸入head預設之左右對齊字串，可選'left'、'center'、'right'，預設為'center'
  * @vue-prop {Object} [opt.kpHeadAlignH={}] 輸入key對應head之左右對齊字串物件，預設各key值為defHeadAlignH，值無效時用defHeadAlignH
  * @vue-prop {Boolean} [opt.defHeadSort=true] 輸入head預設之是否允許排序布林值，預設為true
@@ -228,7 +233,7 @@ let STYLE_POINTER = { cursor: 'pointer' }
  * @vue-prop {Function} [opt.sortChange=()=>{}] 輸入點擊表頭改變排序之觸發事件，傳入{ key, order }，order為'asc'、'desc'或null(不排序)，預設為()=>{}(本元件新增之鍵)
  * @vue-prop {Object} [opt.kpHeadHide={}] 輸入key對應head是否隱藏物件，值須為布林，預設各key值為false
  * @vue-prop {Object} [opt.kpRowStyle={}] 輸入key對應row style之物件，可設定各key欄之函數，函數給予該列該key之值，需回傳row style物件，多個key之結果依序合併，預設各key值為undefined
- * @vue-prop {Object} [opt.kpColStyle={}] 輸入key對應col style之物件，可設定各key欄之函數(無引數)，回傳之style合併於該欄各儲存格，預設各key值為undefined；不宜改變高度與上下內距，以免列高不固定
+ * @vue-prop {Object} [opt.kpColStyle={}] 輸入key對應col style之物件，可設定各key欄之函數(無引數)，回傳之style合併於該欄各儲存格，預設各key值為undefined；不宜改變高度與上下內距，以免列高不固定。欄寬量測時該欄之儲存格同樣帶此style(寫法與顯示時相同，由Vue處理)，故字級、字距、字重、字型、大小寫轉換等改變文字寬度之style計入欄寬(只改文字色、底色者與未給相同)；量測於每次套用opt時進行一次，函數回傳值於其後改變、網頁字型於其後載入完成，皆不重新量測(須重新給予opt)；內距、邊框、寬度等盒模型style不計入欄寬(須以kpCellExtraWidth補足)，transform、scale、rotate於量測時略過；函數拋錯或回傳非物件(字串、null、陣列等)時視為未給(拋錯於console提示一次，不含錯誤文字)
  * @vue-prop {String} [opt.defCellAlignH='center'] 輸入cell預設之左右對齊字串，可選'left'、'center'、'right'，預設為'center'
  * @vue-prop {Object} [opt.kpCellAlignH={}] 輸入key對應cell之左右對齊字串物件，預設各key值為defCellAlignH，值無效時用defCellAlignH
  * @vue-prop {Object} [opt.kpCellFormat={}] 輸入key對應cell之值格式化函數物件，函數簽名為(value, key, row, params)，params恆為null(本元件無ag-grid之params)，回傳顯示字串，回傳null或undefined代表不格式化維持原值；作用於顯示與欄寬量測，排序與過濾仍依原值；與cell-render slot可並用，slot props之value為原值、valueFormatted為格式化值；函數拋錯時於console提示並顯示原值，預設各key值為undefined
@@ -365,7 +370,7 @@ export default {
             filtered: [],
             view: [],
             baseWidths: [],
-            cw: { th: new Map(), td: new Map() }, //各字元寬度快取
+            cw: { th: new Map(), td: new Map(), sig: new Map() }, //各字元寬度快取(td為無樣式之儲存格, sig為依字寬簽章分別之各份, 見measureChars)
             lastSortInitSig: null,
             lastRows: null,
             lastRowsLen: -1,
@@ -477,6 +482,17 @@ export default {
             diag(label, Object.assign({}, extra, diag.brief(err)), () => err)
         },
 
+        hintOnce: function(label, safe) {
+            //固定詞彙之提示(不含值), 每個label於同一份設定下只輸出一次, 經本次套用之診斷出口
+            let vo = this
+            let st = vo.$_st
+            if (st.logged[label]) {
+                return
+            }
+            st.logged[label] = true
+            st.diag(label, safe)
+        },
+
         hintState: function(label) {
             //狀態訊息(固定詞彙, 不含值), 經本次套用之診斷出口
             let vo = this
@@ -567,6 +583,7 @@ export default {
                     fmt: cfg.kpCellFormat[key],
                     colStyleFun: cfg.kpColStyle[key],
                     fixedW: cfg.kpHeadWidth[key],
+                    extraW: cfg.kpCellExtraWidth[key],
                     w: 0,
                 })
             }
@@ -605,27 +622,30 @@ export default {
                 cellTexts.push(ts)
             }
 
-            //measure chars
+            //measure chars, 儲存格依各欄之kpColStyle量測(各欄所用之快取可能不同)
             vo.measureChars('th', headTexts)
-            for (let ts of cellTexts) {
-                if (ts) {
-                    vo.measureChars('td', ts)
-                }
+            let cellCaches = []
+            for (let i = 0; i < cols.length; i++) {
+                cellCaches.push(cellTexts[i] ? vo.measureChars('td', cellTexts[i], cols[i]) : null)
             }
 
             //widths
             let ws = []
             for (let i = 0; i < cols.length; i++) {
                 let c = cols[i]
-                let headTextW = vo.textW('th', headTexts[i])
+                let headTextW = vo.textW(st.cw.th, headTexts[i])
                 let cellTextW = 0
                 let ts = cellTexts[i]
                 if (ts) {
                     for (let t of ts) {
-                        let w = vo.textW('td', t)
+                        let w = vo.textW(cellCaches[i], t)
                         if (w > cellTextW) {
                             cellTextW = w
                         }
+                    }
+                    //kpCellExtraWidth, 只加於儲存格最大文字寬(不加於表頭、kpHeadWidth之欄、無資料列時)
+                    if (ts.length > 0) {
+                        cellTextW += c.extraW
                     }
                 }
                 ws.push(calcColWidth({
@@ -640,11 +660,65 @@ export default {
             return ws
         },
 
-        measureChars: function(kind, texts) {
-            //以實際樣式之隱藏元素逐字量寬並快取(字型與字重取自本元件之樣式)
+        measureChars: function(kind, texts, c) {
+            //以實際樣式之隱藏元素逐字量寬並快取(字型與字重取自本元件之樣式), 回傳所用之快取
+            //儲存格有kpColStyle之欄, 以其樣式套用於量測用之儲存格(見mountMeasureBox), 依字寬簽章(getFontSig)分別快取: 簽章同於無樣式者(如只改色)共用無樣式之快取與元素
             let vo = this
             let st = vo.$_st
             let cache = st.cw[kind]
+            let host = kind === 'th' ? vo.$refs.mth : vo.$refs.mtd
+            let box = kind === 'td' ? vo.mountMeasureBox(c) : null
+            try {
+                if (box && host) {
+                    let sig = getFontSig(getComputedStyle(box.td)) //簽章取自量測用之td本身(非繼承之屬性如zoom, 其內層div之computed值不反映)
+                    if (sig !== getFontSig(getComputedStyle(host.parentNode))) {
+                        if (!st.cw.sig.has(sig)) {
+                            st.cw.sig.set(sig, new Map())
+                        }
+                        cache = st.cw.sig.get(sig)
+                        host = box.host
+                    }
+                }
+                vo.fillChars(cache, host, texts)
+            }
+            finally {
+                if (box) {
+                    box.td.parentNode.removeChild(box.td)
+                }
+            }
+            return cache
+        },
+
+        mountMeasureBox: function(c) {
+            //有kpColStyle之欄, 以Vue自身之vnode建立與patch(顯示之:style經同一處理, 不自行正規化style)建出帶該樣式之儲存格, 置入量測表; 回傳{ td, host }, 無樣式或無法建立時回傳null(此欄以無樣式量測)
+            let vo = this
+            let style = isfun(c.colStyleFun) ? vo.getColStyle(c) : null
+            if (style === null || Object.keys(style).length === 0) {
+                return null
+            }
+            let mtr = vo.$refs.mtr
+            let td = null
+            try {
+                td = vo.__patch__(undefined, vo.$createElement('td', { style }, [vo.$createElement('div', { class: 'wst-cell' })]))
+            }
+            catch (err) {
+                td = null
+            }
+            if (!mtr || !td || !td.firstChild) {
+                vo.hintOnce('[w-smptable-vue] opt.kpColStyle is not applied when measuring column width', { colKey: c.key })
+                return null
+            }
+            //transform類不改變版面寬度, 而量測取getBoundingClientRect(含變形), 故量測時取消之(setProperty不帶priority即取代同屬性之內嵌宣告, 含帶!important者)
+            for (let p of ['transform', 'scale', 'rotate']) {
+                td.style.setProperty(p, 'none')
+            }
+            mtr.appendChild(td)
+            return { td, host: td.firstChild }
+        },
+
+        fillChars: function(cache, host, texts) {
+            //未於cache之字元, 逐字以host內之行內元素量寬, 寫入cache
+            let vo = this
             let need = new Set()
             for (let t of texts) {
                 if (!isstr(t)) {
@@ -659,7 +733,6 @@ export default {
             if (need.size === 0) {
                 return
             }
-            let host = kind === 'th' ? vo.$refs.mth : vo.$refs.mtd
             if (!host) {
                 for (let ch of need) {
                     cache.set(ch, 8)
@@ -677,15 +750,28 @@ export default {
                 spans.push(sp)
             }
             host.appendChild(frag)
-            for (let i = 0; i < chs.length; i++) {
-                cache.set(chs[i], spans[i].getBoundingClientRect().width)
+            //祖先元素之transform(如縮放中之對話框)使getBoundingClientRect之值含縮放, 以版面寬度已知之參考元素求水平縮放比後還原為版面寬度; 無法求得(祖先為display:none或縮放為0, 量得之寬皆為0)時不寫入快取, 之後重新套用opt仍可量測
+            let k = vo.getScaleX()
+            if (k !== null) {
+                for (let i = 0; i < chs.length; i++) {
+                    cache.set(chs[i], unscaleWidth(spans[i].getBoundingClientRect().width, k))
+                }
             }
             host.textContent = ''
         },
 
-        textW: function(kind, t) {
+        getScaleX: function() {
+            //量測表所在位置之祖先元素transform之水平縮放比(見calcScaleX; 祖先含旋轉時回1不校正), 與fillChars量寬於同一同步流程內讀取; 無參考元素時視為未縮放
             let vo = this
-            let cache = vo.$_st.cw[kind]
+            let ref = vo.$refs.mref
+            if (!ref) {
+                return 1
+            }
+            let rc = ref.getBoundingClientRect()
+            return calcScaleX(rc.width, ref.offsetWidth, rc.height)
+        },
+
+        textW: function(cache, t) {
             if (!isstr(t)) {
                 return 0
             }
@@ -928,6 +1014,28 @@ export default {
             })
         },
 
+        getHeadTitle: function(c) {
+            //head-tooltip slot之內容轉為表頭按鈕(不可排序之欄為表頭文字)之原生title, 無slot或轉得之文字為空時不設title; slot拋錯時不設並提示一次
+            let vo = this
+            let fn = vo.$scopedSlots['head-tooltip']
+            if (!isfun(fn)) {
+                return undefined
+            }
+            try {
+                let s = vo.getSortState(c)
+                let text = vnodesText(fn({
+                    value: c.head,
+                    key: c.key,
+                    order: s === '' ? null : s,
+                }))
+                return text === '' ? undefined : text
+            }
+            catch (err) {
+                vo.logErrOnce('[w-smptable-vue] head-tooltip slot threw, no title is shown', err, { colKey: c.key })
+                return undefined
+            }
+        },
+
         getRowStyle: function(r) {
             let vo = this
             let cfg = vo.$_st.cfg
@@ -952,19 +1060,28 @@ export default {
             return style
         },
 
+        getColStyle: function(c) {
+            //kpColStyle之函數(無引數)回傳之style, 非物件(字串、null、陣列等)或函數拋錯時為null(拋錯提示一次); 顯示(getCellStyle)與欄寬量測(mountMeasureBox)共用
+            let vo = this
+            if (!isfun(c.colStyleFun)) {
+                return null
+            }
+            try {
+                let s = c.colStyleFun()
+                return isobj(s) ? s : null
+            }
+            catch (err) {
+                vo.logErrOnce('[w-smptable-vue] opt.kpColStyle function threw, the style is ignored', err, { colKey: c.key })
+                return null
+            }
+        },
+
         getCellStyle: function(c) {
             let vo = this
             let style = { 'text-align': c.cellAlign }
-            if (isfun(c.colStyleFun)) {
-                try {
-                    let s = c.colStyleFun()
-                    if (isobj(s)) {
-                        style = merge(style, s)
-                    }
-                }
-                catch (err) {
-                    vo.logErrOnce('[w-smptable-vue] opt.kpColStyle function threw, the style is ignored', err, { colKey: c.key })
-                }
+            let s = vo.getColStyle(c)
+            if (s !== null) {
+                style = merge(style, s)
             }
             return style
         },
@@ -1256,5 +1373,13 @@ export default {
     visibility: hidden;
     pointer-events: none;
     white-space: nowrap;
+}
+/* 求祖先transform縮放比之參考元素: 版面寬固定(以offsetWidth讀取, 其值取整數, 故寬度須為整數px), 版面高0(其矩形高不為0即祖先含旋轉, 不校正) */
+.CompCssWSmptableVue .wst-measure-ref {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1000px;
+    height: 0;
 }
 </style>

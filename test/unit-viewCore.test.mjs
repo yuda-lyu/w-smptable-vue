@@ -4,6 +4,7 @@
 import assert from 'assert'
 import cvCellText from 'w-component-vue/src/js/cvCellText.mjs'
 import { HEAD_ICON_W, HEAD_ICON_GAP, CELL_PAD_X, CELL_SLACK, COL_W_FLOOR, getCellInfo, calcVisibleRange, calcColWidth, fitColWidths } from '../src/components/viewCore.mjs'
+import * as viewCore from '../src/components/viewCore.mjs'
 
 
 describe('unit-viewCore', function() {
@@ -161,6 +162,174 @@ describe('unit-viewCore', function() {
         assert.strictEqual(getCellInfo({ k: { a: 1 } }, 'k', null).text, '{"a":1}')
         assert.strictEqual(getCellInfo({ k: circ }, 'k', null).text, '')
         assert.strictEqual(getCellInfo({ k: null }, 'k', null).text, '')
+    })
+
+    it('VC11 getFontSig: 簽章只隨 FONT_SIG_PROPS 之 computed 值而變(每一項皆使簽章改變; 其他屬性不使之改變); 表為 kebab-case、不重複, 涵蓋本機 Chromium 實測會改變文字寬度之屬性', function() {
+        //spec: 欄寬量測依 kpColStyle 之字寬簽章分別快取: 改變文字寬度之 style 不得與無樣式共用快取(欄寬依之), 只改色者須共用(欄寬同未給); 簽章表之依據見 viewCore 之 FONT_SIG_PROPS 註解
+        let props = viewCore.FONT_SIG_PROPS
+        assert.ok(Array.isArray(props) && props.length > 0)
+        assert.strictEqual(new Set(props).size, props.length, '不重複')
+        for (let p of props) {
+            assert.ok(/^-?[a-z]+(-[a-z]+)*$/.test(p), `kebab-case: ${p}`)
+        }
+        //fake computed style: 未給之屬性讀得空字串(同瀏覽器不支援之屬性)
+        let mk = (o = {}) => ({ getPropertyValue: (p) => (p in o ? o[p] : '') })
+        let sig0 = viewCore.getFontSig(mk())
+        assert.strictEqual(typeof sig0, 'string')
+        assert.strictEqual(viewCore.getFontSig(mk()), sig0, '同值同簽章')
+        //每一項改變皆使簽章改變(含其餘各項不變)
+        let seen = new Set([sig0])
+        for (let p of props) {
+            let s = viewCore.getFontSig(mk({ [p]: '9px' }))
+            assert.notStrictEqual(s, sig0, `${p} 應使簽章改變`)
+            assert.ok(!seen.has(s), `${p} 之簽章與他項不同`)
+            seen.add(s)
+        }
+        //非字寬屬性不使簽章改變(文字色、底色、對齊、裝飾、盒模型、變形、游標)
+        let paint = ['color', 'background-color', 'text-align', 'text-decoration', 'padding-left', 'padding', 'border-left-width', 'width', 'min-width', 'transform', 'scale', 'rotate', 'cursor', 'opacity', 'line-height', 'height', 'display', 'white-space', 'overflow']
+        for (let p of paint) {
+            assert.strictEqual(viewCore.getFontSig(mk({ [p]: 'red' })), sig0, `${p} 不使簽章改變`)
+        }
+        //兩項值互換不同簽章(位置有別)
+        let a = viewCore.getFontSig(mk({ 'font-size': '10px', 'letter-spacing': '2px' }))
+        let b = viewCore.getFontSig(mk({ 'font-size': '2px', 'letter-spacing': '10px' }))
+        assert.notStrictEqual(a, b)
+        //相鄰兩項之值含逗號者不得因串接而相撞: font-family 'A,B' + font-size 'C' 與 font-family 'A' + font-size 'B,C' 為不同簽章(font-family 之值本身即常含逗號)
+        let c1 = viewCore.getFontSig(mk({ 'font-family': 'A,B', 'font-size': 'C' }))
+        let c2 = viewCore.getFontSig(mk({ 'font-family': 'A', 'font-size': 'B,C' }))
+        assert.notStrictEqual(c1, c2, '值內含逗號不使相鄰兩項相撞')
+        //涵蓋本機 Chromium 實測(e2e-colwidth CW8)會改變文字寬度之屬性
+        let must = ['font-family', 'font-kerning', 'font-size', 'font-size-adjust', 'font-stretch', 'font-style', 'font-variant-caps', 'font-variant-emoji', 'font-variant-numeric', 'font-weight', 'letter-spacing', 'text-transform', 'word-spacing', 'writing-mode', 'zoom', '-webkit-text-security']
+        for (let p of must) {
+            assert.ok(props.includes(p), `缺 ${p}`)
+        }
+        //computed style 之 getPropertyValue 回非字串(undefined、null、數字)時以字串化比較, 不拋錯
+        assert.strictEqual(typeof viewCore.getFontSig({ getPropertyValue: () => undefined }), 'string')
+        assert.notStrictEqual(viewCore.getFontSig({ getPropertyValue: () => 1 }), viewCore.getFontSig({ getPropertyValue: () => 2 }))
+    })
+
+    it('VC12 vnodesText: 取各非空文字節點(trim)以換行相接; 略過註解與元件節點; 元素取其 children; 無文字回空字串; 異常輸入不拋錯', function() {
+        //spec: head-tooltip slot 之內容轉為原生 title 之文字(JSDoc head-tooltip): 各非空文字節點一行, 元素結構與樣式不保留, 註解與元件節點略過
+        let t = (text) => ({ text }) //Vue 2 之文字 vnode: 無 tag
+        let el = (tag, children) => ({ tag, children })
+        let cm = { text: 'CMT', isComment: true }
+        let comp = { tag: 'vue-component-1-X', componentOptions: { children: [t('IN-COMP')] }, children: undefined }
+        assert.strictEqual(viewCore.vnodesText([t('a')]), 'a')
+        assert.strictEqual(viewCore.vnodesText(t(' a ')), 'a', '單一 vnode 與 trim')
+        assert.strictEqual(viewCore.vnodesText([t('a'), el('div', [t('b'), el('i', [t('c')])]), t(' d ')]), 'a\nb\nc\nd', '文件順序與巢狀')
+        assert.strictEqual(viewCore.vnodesText([t('   '), t(''), t('\n\t')]), '', '空白節點')
+        assert.strictEqual(viewCore.vnodesText([t('x'), cm, t('y')]), 'x\ny', '註解節點(isComment)略過')
+        assert.strictEqual(viewCore.vnodesText([t('x'), comp, t('y')]), 'x\ny', '元件節點略過(含其 componentOptions.children)')
+        assert.strictEqual(viewCore.vnodesText([el('span', undefined), el('span', [])]), '', '無 children 之元素')
+        assert.strictEqual(viewCore.vnodesText([[t('p'), [t('q')]], t('r')]), 'p\nq\nr', '巢狀陣列')
+        //異常輸入
+        for (let v of [undefined, null, 0, 5, true, {}, [], [null, undefined, 3, {}], () => 1, Symbol('s')]) {
+            assert.strictEqual(viewCore.vnodesText(v), '', String(typeof v))
+        }
+        assert.strictEqual(viewCore.vnodesText('str'), 'str', '字串視為文字')
+        //有 tag 之節點即使帶 text 屬性亦不當文字(元素之 text 為其 innerText 之快取者不取)
+        assert.strictEqual(viewCore.vnodesText([{ tag: 'p', text: 'T', children: undefined }]), '')
+        //深度上限: 極深巢狀不堆疊溢位
+        let deep = t('bottom')
+        for (let i = 0; i < 5000; i++) {
+            deep = el('div', [deep])
+        }
+        assert.strictEqual(viewCore.vnodesText(deep), '', '超過深度上限者略過')
+        //深度上限之界線: 根為深度 0, 陣列之元素與元素之 children 陣列各深一層(元素之 children 之各元素為 +2); 深度 200 者取、201 者略過
+        let nestArr = (n, leaf) => {
+            let v = leaf
+            for (let i = 0; i < n; i++) {
+                v = [v]
+            }
+            return v
+        }
+        assert.strictEqual(viewCore.vnodesText(nestArr(200, t('x'))), 'x', '陣列巢狀 200 層(文字節點深度 200)取之')
+        assert.strictEqual(viewCore.vnodesText(nestArr(201, t('x'))), '', '陣列巢狀 201 層(深度 201)略過')
+        let chain = (m, leaf) => {
+            let v = leaf
+            for (let i = 0; i < m; i++) {
+                v = el('div', [v])
+            }
+            return v
+        }
+        assert.strictEqual(viewCore.vnodesText(chain(100, t('y'))), 'y', '元素巢狀 100 層(文字節點深度 200)取之')
+        assert.strictEqual(viewCore.vnodesText(chain(101, t('y'))), '', '元素巢狀 101 層(深度 202)略過')
+    })
+
+    it('VC13 calcScaleX: 參考元素之矩形寬對版面寬之比為水平縮放比; 與 1 之差小於 1e-6 者為 1; 兩者之一非正有限數者為 null(不可量測); 矩形高對矩形寬之比大於 1e-3(祖先含旋轉)者為 1(不校正)', function() {
+        //spec: 欄寬依版面寬度量測, 不受祖先元素 transform 之縮放影響(JSDoc 欄寬量測; README〈欄寬與 DOM 結構〉)
+        assert.strictEqual(viewCore.calcScaleX(1000, 1000), 1, '未縮放')
+        //縮放與放大(縮放比由矩形寬對版面寬之比求得, 與縮放比之數值無關)
+        for (let k of [0.01, 0.2, 0.37, 0.5, 0.8, 0.999, 1.001, 1.5, 2, 2.5, 3.3, 10]) {
+            let r = viewCore.calcScaleX(1000 * k, 1000)
+            assert.ok(Math.abs(r - k) < 1e-12, `k=${k} 得 ${r}`)
+        }
+        //版面寬不為 1000 者同(比值)
+        assert.ok(Math.abs(viewCore.calcScaleX(300, 600) - 0.5) < 1e-12)
+        assert.ok(Math.abs(viewCore.calcScaleX(900, 600) - 1.5) < 1e-12)
+        //寬度小於或等於 1 者仍為有效之正數(極小之縮放使矩形寬不足 1px, 或版面寬不足 1px; 界線只在 0)
+        assert.ok(Math.abs(viewCore.calcScaleX(0.5, 1000) - 0.0005) < 1e-15, '矩形寬 0.5(縮放 0.0005)')
+        assert.ok(Math.abs(viewCore.calcScaleX(1, 1000) - 0.001) < 1e-15, '矩形寬 1(縮放 0.001)')
+        assert.ok(Math.abs(viewCore.calcScaleX(1000, 0.5) - 2000) < 1e-9, '版面寬 0.5')
+        assert.ok(Math.abs(viewCore.calcScaleX(1000, 1) - 1000) < 1e-9, '版面寬 1')
+        //與 1 之差之界線: 小於 1e-6(浮點誤差)視為 1, 其上者保留
+        assert.strictEqual(viewCore.calcScaleX(1000.0005, 1000), 1, '差 5e-7 視為 1')
+        assert.strictEqual(viewCore.calcScaleX(999.9995, 1000), 1, '差 -5e-7 視為 1')
+        assert.ok(Math.abs(viewCore.calcScaleX(1000.005, 1000) - 1.000005) < 1e-12, '差 5e-6 保留')
+        assert.ok(Math.abs(viewCore.calcScaleX(999.995, 1000) - 0.999995) < 1e-12, '差 -5e-6 保留')
+        //不可量測: 祖先為 display:none 或縮放為 0(矩形寬與版面寬為 0), 或輸入非正有限數
+        assert.strictEqual(viewCore.calcScaleX(0, 1000), null, '縮放為 0')
+        assert.strictEqual(viewCore.calcScaleX(0, 0), null, 'display:none')
+        assert.strictEqual(viewCore.calcScaleX(1000, 0), null, '版面寬為 0')
+        assert.strictEqual(viewCore.calcScaleX(-5, 1000), null, '矩形寬為負')
+        assert.strictEqual(viewCore.calcScaleX(1000, -1), null, '版面寬為負')
+        for (let v of [NaN, Infinity, -Infinity, undefined, null]) {
+            assert.strictEqual(viewCore.calcScaleX(v, 1000), null, `矩形寬 ${String(v)}`)
+            assert.strictEqual(viewCore.calcScaleX(1000, v), null, `版面寬 ${String(v)}`)
+        }
+        //祖先含旋轉: 參考元素(版面高 0)之矩形高為 1000*|sinθ|、矩形寬為 1000*|cosθ|, 依矩形寬還原會爆量(接近 90 度)或不可量測(90 度), 一律回 1(不校正)
+        for (let deg of [1, 10, 30, 45, 80, 89, 90, 91, 135, 170]) {
+            let rad = deg * Math.PI / 180
+            let r = viewCore.calcScaleX(1000 * Math.abs(Math.cos(rad)), 1000, 1000 * Math.sin(rad))
+            assert.strictEqual(r, 1, `旋轉 ${deg} 度`)
+        }
+        assert.strictEqual(viewCore.calcScaleX(0, 1000, 1000), 1, '旋轉 90 度(矩形寬為 0, 矩形高 1000)不為 null')
+        assert.strictEqual(viewCore.calcScaleX(500, 1000, 500 * 0.002), 1, '縮放 0.5 並旋轉(矩形高對矩形寬之比 0.002 大於 1e-3)')
+        //矩形高為 0 或對矩形寬之比不超過 1e-3(縮放或鏡射下恆為 0; 旋轉不足 0.057 度者視為無旋轉)者照縮放比求
+        assert.ok(Math.abs(viewCore.calcScaleX(500, 1000, 0) - 0.5) < 1e-12, '矩形高 0')
+        assert.ok(Math.abs(viewCore.calcScaleX(500, 1000) - 0.5) < 1e-12, '未給矩形高')
+        assert.ok(Math.abs(viewCore.calcScaleX(500, 1000, 0.4) - 0.5) < 1e-12, '矩形高 0.4 小於矩形寬 500 之 1e-3(旋轉不足 0.057 度, 視為無旋轉)')
+        assert.strictEqual(viewCore.calcScaleX(500, 1000, 0.6), 1, '矩形高 0.6 大於矩形寬 500 之 1e-3 為旋轉(回 1, 不回 0.5)')
+        assert.strictEqual(viewCore.calcScaleX(1000, 1000, 0.0001), 1, '矩形高極小且比值未滿 1e-3, 無縮放')
+        //矩形高有值而矩形寬與版面寬皆為 0(display:none 之殘值)或版面寬非正者仍依版面寬判為不可量測
+        assert.strictEqual(viewCore.calcScaleX(0, 0, 0), null, 'display:none')
+        assert.strictEqual(viewCore.calcScaleX(1000, 0, 1000), null, '版面寬為 0 時不論矩形高')
+        assert.strictEqual(viewCore.calcScaleX(0, 1000, 0), null, '縮放為 0(矩形高 0)')
+        //矩形高非有限數者不視為旋轉(NaN、Infinity 皆不使比較成立或被 isFinite 擋下)
+        for (let v of [NaN, Infinity, -Infinity, undefined, null, -5]) {
+            assert.ok(Math.abs(viewCore.calcScaleX(500, 1000, v) - 0.5) < 1e-12, `矩形高 ${String(v)}`)
+        }
+    })
+
+    it('VC14 unscaleWidth: 縮放比為 1 時原值(含 -0 與非有限數不改動); 否則除以縮放比還原為版面寬度; 與 calcScaleX 串接, 任一縮放下還原值同版面寬', function() {
+        //spec: 未縮放者之量測值與還原前完全相同(同一值, 不經除法); 縮放者還原為版面寬度
+        for (let w of [0, 7.234375, 12.28125, 463 / 64, 1e-9, 123456.789]) {
+            assert.strictEqual(viewCore.unscaleWidth(w, 1), w, `w=${w}`)
+        }
+        assert.ok(Object.is(viewCore.unscaleWidth(-0, 1), -0), '縮放比為 1 不經運算(-0 保持)')
+        assert.ok(Number.isNaN(viewCore.unscaleWidth(NaN, 1)))
+        assert.strictEqual(viewCore.unscaleWidth(3.6171875, 0.5), 7.234375)
+        assert.strictEqual(viewCore.unscaleWidth(14.46875, 2), 7.234375)
+        assert.ok(Math.abs(viewCore.unscaleWidth(18.09375, 2.5) - 7.2375) < 1e-12)
+        assert.strictEqual(viewCore.unscaleWidth(0, 0.2), 0)
+        //串接: 版面寬 w 於縮放 s 下之矩形寬為 w * s, 還原得 w(縮放比由參考元素求得)
+        for (let s of [0.1, 0.2, 0.37, 0.5, 0.8, 1, 1.5, 2, 2.5, 3.3]) {
+            let k = viewCore.calcScaleX(1000 * s, 1000)
+            for (let w of [1.40625, 4.54296875, 7.234375, 12.28125, 30.703125]) {
+                let r = viewCore.unscaleWidth(w * s, k)
+                assert.ok(Math.abs(r - w) < 1e-9, `s=${s} w=${w} 得 ${r}`)
+            }
+        }
     })
 
 })

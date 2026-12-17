@@ -29,7 +29,7 @@
 <nav >
     
     
-    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-WSmptableVue.html">WSmptableVue</a></li></ul><h3>Global</h3><ul><li><a href="global.html#CELL_PAD_X">CELL_PAD_X</a></li><li><a href="global.html#COL_W_FLOOR">COL_W_FLOOR</a></li><li><a href="global.html#DEFAULT_SORTING_ORDER">DEFAULT_SORTING_ORDER</a></li><li><a href="global.html#DEF_ROW_HEIGHT">DEF_ROW_HEIGHT</a></li><li><a href="global.html#HEAD_ICON_W">HEAD_ICON_W</a></li><li><a href="global.html#OPT_KEYS">OPT_KEYS</a></li><li><a href="global.html#TAG">TAG</a></li><li><a href="global.html#calcColWidth">calcColWidth</a></li><li><a href="global.html#calcVisibleRange">calcVisibleRange</a></li><li><a href="global.html#defaultComparator">defaultComparator</a></li><li><a href="global.html#fitColWidths">fitColWidths</a></li><li><a href="global.html#getCellInfo">getCellInfo</a></li><li><a href="global.html#getComparator">getComparator</a></li><li><a href="global.html#getLangText">getLangText</a></li><li><a href="global.html#getNextOrder">getNextOrder</a></li><li><a href="global.html#isSortingOrder">isSortingOrder</a></li><li><a href="global.html#normalizeOpt">normalizeOpt</a></li><li><a href="global.html#sortRows">sortRows</a></li></ul>
+    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-WSmptableVue.html">WSmptableVue</a></li></ul><h3>Global</h3><ul><li><a href="global.html#CELL_PAD_X">CELL_PAD_X</a></li><li><a href="global.html#COL_W_FLOOR">COL_W_FLOOR</a></li><li><a href="global.html#DEFAULT_SORTING_ORDER">DEFAULT_SORTING_ORDER</a></li><li><a href="global.html#DEF_ROW_HEIGHT">DEF_ROW_HEIGHT</a></li><li><a href="global.html#FONT_SIG_PROPS">FONT_SIG_PROPS</a></li><li><a href="global.html#HEAD_ICON_W">HEAD_ICON_W</a></li><li><a href="global.html#OPT_KEYS">OPT_KEYS</a></li><li><a href="global.html#TAG">TAG</a></li><li><a href="global.html#calcColWidth">calcColWidth</a></li><li><a href="global.html#calcScaleX">calcScaleX</a></li><li><a href="global.html#calcVisibleRange">calcVisibleRange</a></li><li><a href="global.html#defaultComparator">defaultComparator</a></li><li><a href="global.html#fitColWidths">fitColWidths</a></li><li><a href="global.html#getCellInfo">getCellInfo</a></li><li><a href="global.html#getComparator">getComparator</a></li><li><a href="global.html#getFontSig">getFontSig</a></li><li><a href="global.html#getLangText">getLangText</a></li><li><a href="global.html#getNextOrder">getNextOrder</a></li><li><a href="global.html#isSortingOrder">isSortingOrder</a></li><li><a href="global.html#normalizeOpt">normalizeOpt</a></li><li><a href="global.html#sortRows">sortRows</a></li><li><a href="global.html#unscaleWidth">unscaleWidth</a></li><li><a href="global.html#vnodesText">vnodesText</a></li></ul>
     
 </nav>
 
@@ -115,6 +115,12 @@
         <td>No</td>
         <td>輸入key對應cell之寬度物件(px)，值須為有限數(可為數字字串)，預設各key值為undefined；未給之欄依全部列之顯示文字(有kpCellFormat者用其結果)量測一次後固定(不同於w-aggrid-vue之預設200px)，給予之欄不量測(大量列時可免量測之成本)，欄位使用cell-render或head-render slot時建議給予</td>
     </tr><tr>
+        <td><code>opt.kpCellExtraWidth</code></td>
+        <td>Object</td>
+        <td><code>{}</code></td>
+        <td>No</td>
+        <td>輸入key對應cell之額外寬度物件(px)，值須為非負有限數(可為十進位數字字串)，預設各key值為0，無效時用0(本元件新增之鍵)；加於該欄儲存格最大文字寬之後再計欄寬，供cell-render slot或kpColStyle之內距、邊框等於量測時未計入之內容寬度補足(例如slot內另有40px之圖示，給予40)；不加於表頭寬，不加於有給予kpHeadWidth之欄，無資料列時不加</td>
+    </tr><tr>
         <td><code>opt.defHeadAlignH</code></td>
         <td>String</td>
         <td><code>'center'</code></td>
@@ -191,7 +197,7 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應col style之物件，可設定各key欄之函數(無引數)，回傳之style合併於該欄各儲存格，預設各key值為undefined；不宜改變高度與上下內距，以免列高不固定</td>
+        <td>輸入key對應col style之物件，可設定各key欄之函數(無引數)，回傳之style合併於該欄各儲存格，預設各key值為undefined；不宜改變高度與上下內距，以免列高不固定。欄寬量測時該欄之儲存格同樣帶此style(寫法與顯示時相同，由Vue處理)，故字級、字距、字重、字型、大小寫轉換等改變文字寬度之style計入欄寬(只改文字色、底色者與未給相同)；量測於每次套用opt時進行一次，函數回傳值於其後改變、網頁字型於其後載入完成，皆不重新量測(須重新給予opt)；內距、邊框、寬度等盒模型style不計入欄寬(須以kpCellExtraWidth補足)，transform、scale、rotate於量測時略過；函數拋錯或回傳非物件(字串、null、陣列等)時視為未給(拋錯於console提示一次，不含錯誤文字)</td>
     </tr><tr>
         <td><code>opt.defCellAlignH</code></td>
         <td>String</td>
@@ -423,6 +429,12 @@
         <td>No</td>
         <td>輸入key對應cell之寬度物件(px)，值須為有限數(可為數字字串)，預設各key值為undefined；未給之欄依全部列之顯示文字(有kpCellFormat者用其結果)量測一次後固定(不同於w-aggrid-vue之預設200px)，給予之欄不量測(大量列時可免量測之成本)，欄位使用cell-render或head-render slot時建議給予</td>
     </tr><tr>
+        <td><code>opt.kpCellExtraWidth</code></td>
+        <td>Object</td>
+        <td><code>{}</code></td>
+        <td>No</td>
+        <td>輸入key對應cell之額外寬度物件(px)，值須為非負有限數(可為十進位數字字串)，預設各key值為0，無效時用0(本元件新增之鍵)；加於該欄儲存格最大文字寬之後再計欄寬，供cell-render slot或kpColStyle之內距、邊框等於量測時未計入之內容寬度補足(例如slot內另有40px之圖示，給予40)；不加於表頭寬，不加於有給予kpHeadWidth之欄，無資料列時不加</td>
+    </tr><tr>
         <td><code>opt.defHeadAlignH</code></td>
         <td>String</td>
         <td><code>'center'</code></td>
@@ -499,7 +511,7 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應col style之物件，可設定各key欄之函數(無引數)，回傳之style合併於該欄各儲存格，預設各key值為undefined；不宜改變高度與上下內距，以免列高不固定</td>
+        <td>輸入key對應col style之物件，可設定各key欄之函數(無引數)，回傳之style合併於該欄各儲存格，預設各key值為undefined；不宜改變高度與上下內距，以免列高不固定。欄寬量測時該欄之儲存格同樣帶此style(寫法與顯示時相同，由Vue處理)，故字級、字距、字重、字型、大小寫轉換等改變文字寬度之style計入欄寬(只改文字色、底色者與未給相同)；量測於每次套用opt時進行一次，函數回傳值於其後改變、網頁字型於其後載入完成，皆不重新量測(須重新給予opt)；內距、邊框、寬度等盒模型style不計入欄寬(須以kpCellExtraWidth補足)，transform、scale、rotate於量測時略過；函數拋錯或回傳非物件(字串、null、陣列等)時視為未給(拋錯於console提示一次，不含錯誤文字)</td>
     </tr><tr>
         <td><code>opt.defCellAlignH</code></td>
         <td>String</td>
@@ -765,7 +777,7 @@
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 17 2026 16:42:01 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 17 2026 22:35:34 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>

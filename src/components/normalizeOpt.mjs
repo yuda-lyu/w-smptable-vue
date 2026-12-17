@@ -28,7 +28,7 @@ let DEF_ROW_BUFFER = 10
  */
 let OPT_KEYS = [
     'keys', 'rows',
-    'kpHead', 'defHeadMinWidth', 'defHeadMaxWidth', 'kpHeadWidth',
+    'kpHead', 'defHeadMinWidth', 'defHeadMaxWidth', 'kpHeadWidth', 'kpCellExtraWidth',
     'defHeadAlignH', 'kpHeadAlignH', 'defHeadSort', 'kpHeadSort', 'defHeadSortMethod', 'kpHeadSortMethod',
     'kpHeadHide', 'kpRowStyle', 'kpColStyle',
     'defCellAlignH', 'kpCellAlignH', 'kpCellFormat',
@@ -157,6 +157,19 @@ function normalizeOpt(opt) {
             rd.warn('kpHeadWidth[<key>]', 'a valid number')
         }
         setOwn(cfg.kpHeadWidth, key, ok ? Number(v) : undefined)
+    })
+
+    //kpCellExtraWidth, 非負有限數(可為十進位數字字串), 無效取0(儲存格最大文字寬之額外寬度, 見viewCore)
+    let mExtraWidth = readMap('kpCellExtraWidth').mr
+    cfg.kpCellExtraWidth = {}
+    keys.forEach((key, i) => {
+        let k = keyStrs[i]
+        let v = mExtraWidth.read(k)
+        let ok = isenum(v, { min: 0 })
+        if (!ok && mExtraWidth.status(k) !== 'absent') {
+            rd.warn('kpCellExtraWidth[<key>]', 'a non-negative number', '0')
+        }
+        setOwn(cfg.kpCellExtraWidth, key, ok ? Number(v) : 0)
     })
 
     //defHeadAlignH, kpHeadAlignH

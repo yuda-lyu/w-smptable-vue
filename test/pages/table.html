@@ -9,6 +9,7 @@
     <style>
         body { margin: 0; padding: 10px; font-family: Arial, 'Microsoft JhengHei', sans-serif; }
         #flt { margin-bottom: 6px; }
+        @keyframes xfk { from { transform: scale(0.2); } to { transform: scale(1); } }
     </style>
 </head>
 <body>
@@ -16,7 +17,9 @@
         e2e 宿主頁: 以查詢字串選定設定(setup), 表格之操作一律由測試端以真滑鼠鍵盤進行
         查詢字串:
           n=列數(預設 5000)、rh=opt.rowHeight(未給則不設)、buf=opt.rowBuffer(未給則不設)、h=元件 height(預設 400; 數字或 CSS 字串; none 為不給)、w=元件寬 px(預設 700)
-          p=預設組(basic、events、sortcfg、sortinit、format、widths、style、hide、empty、locale、methods、invalid、warns、throw、protokey)、slot=cell|head|both
+          p=預設組(basic、events、sortcfg、sortinit、format、widths、style、hide、empty、locale、methods、invalid、warns、throw、protokey)、slot=cell|head|both|bar
+          cs=opt.kpColStyle 預設組(font、paint、vue、xform、same、zoom、empty、throw、nonobj; 見其定義處)、xw=opt.kpCellExtraWidth 之 JSON、ht=head-tooltip 插槽預設組(text、empty、blank、cnt、html、throw)、css=big 宿主對 .wst-table td 之字型樣式
+          xs=<內嵌樣式> → 元件外另包一層 div#xf(祖先元素), 其 style 為該值(transform-origin 預設 0 0; 如 transform:scale(0.5)、display:none、zoom:2、animation:xfk 1000s linear -250s paused both〔過場中固定於 scale(0.4)〕、animation:xfk 200ms linear both〔實際過場, 元件於過場開始時掛載〕; xfk 為 scale(0.2) 至 scale(1) 之 keyframes)
           af=1 → opt.autoFitColumn 為 true; log=fun → opt.funLog 記錄至 window.__logs; log=getter → 同 fun, 另以存取器給予並計讀取次數於 window.__flReads; log=detail → opt.logDetail 為 true
           dbg=1 → opt.debug 為 true(無效值之提示); ph=父層定高 px(元件包於該高度之 div 內且元件根元素為 height:100%; 未給則元件根元素無定高)
         window.__ev: 事件回呼之紀錄; window.__tShown: 自建立 Vue 實例至元件 state 為 shown 後第一個 animation frame 之毫秒數
@@ -107,6 +110,134 @@
                 },
             }
         }
+        //cs=<預設組>, opt.kpColStyle(欄寬量測須套用之樣式; 與 p 可並用, 後設者覆蓋 p=style 之 kpColStyle)
+        //  font: 影響文字寬度之樣式(字級、字距、字重、字型、font 簡寫、字體斜與大寫轉換), 各欄之樣式相異
+        //  paint: 只改色與底(不影響文字寬度)
+        //  vue: Vue 之 style 處理才懂之寫法(key 為 camelCase 與 kebab-case、值帶 !important、自訂屬性 --x、供應商前綴 textSecurity)
+        //  xform: font 之各欄樣式再加 transform、scale、rotate(不改變版面寬度, 量測不得被變形影響, 欄寬同 font)
+        //  same: ip 與 name 之字寬簽章相同(共用字寬快取); zoom: ip 與 name 帶 zoom(非繼承之屬性); empty: 各欄之函數皆回傳空物件(視為未給)
+        //  throw: cnt 之函數拋錯(訊息含 CANARY 字樣); nonobj: cnt 回傳字串、name 回傳 null、ip 回傳陣列(皆非物件, 視為未給)
+        let cs = q.get('cs') || ''
+        let fontStyles = {
+            cnt: function() {
+                return { fontSize: '24px', letterSpacing: '4px', fontWeight: 700 }
+            },
+            name: function() {
+                return { 'font-size': '20px', 'font-family': 'monospace' }
+            },
+            ip: function() {
+                return { font: 'italic 700 17px Georgia, serif' }
+            },
+            note: function() {
+                return { fontSize: '10px', textTransform: 'lowercase' }
+            },
+        }
+        if (cs === 'font') {
+            opt.kpColStyle = fontStyles
+        }
+        if (cs === 'same') {
+            //ip 與 name 之字寬簽章相同(同為 20px), 共用一份字寬快取
+            opt.kpColStyle = {
+                ip: function() {
+                    return { fontSize: '20px' }
+                },
+                name: function() {
+                    return { fontSize: '20px', color: 'rgb(0, 0, 255)' }
+                },
+            }
+        }
+        if (cs === 'zoom') {
+            //zoom 為非繼承之屬性(其內層元素之 computed zoom 為 1), 但改變其內文字之寬度
+            opt.kpColStyle = {
+                ip: function() {
+                    return { zoom: 2 }
+                },
+                name: function() {
+                    return { zoom: 1.5 }
+                },
+            }
+        }
+        if (cs === 'empty') {
+            //空物件視為未給(不建量測用之儲存格)
+            opt.kpColStyle = {
+                id: function() {
+                    return {}
+                },
+                ip: function() {
+                    return {}
+                },
+                cnt: function() {
+                    return {}
+                },
+                name: function() {
+                    return {}
+                },
+                note: function() {
+                    return {}
+                },
+            }
+        }
+        if (cs === 'paint') {
+            opt.kpColStyle = {
+                id: function() {
+                    return { color: 'rgb(200, 0, 0)', backgroundColor: 'rgb(240, 240, 255)' }
+                },
+                name: function() {
+                    return { color: 'rgb(0, 0, 255)', textDecoration: 'underline' }
+                },
+            }
+        }
+        if (cs === 'vue') {
+            opt.kpColStyle = {
+                id: function() {
+                    return { '--cw': '40px', fontSize: 'var(--cw)' }
+                },
+                ip: function() {
+                    return { 'text-security': 'disc' }
+                },
+                name: function() {
+                    return { fontSize: '22px !important' }
+                },
+                note: function() {
+                    return { textSecurity: 'disc' }
+                },
+            }
+        }
+        if (cs === 'xform') {
+            //transform 類不改變版面寬度(量測不得被變形影響): 於 font 之各欄樣式上再加變形(需同時有影響字寬之樣式, 量測才會改用帶樣式之量測元素); 欄寬須同 cs=font
+            let xf = {
+                ip: { transform: 'scale(2)' },
+                name: { scale: '2' },
+                cnt: { rotate: '90deg' },
+                note: { transform: 'scale(2) !important' },
+            }
+            opt.kpColStyle = {}
+            for (let k of Object.keys(xf)) {
+                opt.kpColStyle[k] = function() {
+                    return Object.assign({}, fontStyles[k](), xf[k])
+                }
+            }
+        }
+        if (cs === 'throw') {
+            opt.kpColStyle = {
+                cnt: function() {
+                    throw new Error('CANARY_colstyle')
+                },
+            }
+        }
+        if (cs === 'nonobj') {
+            opt.kpColStyle = {
+                cnt: function() {
+                    return 'font-size: 30px'
+                },
+                name: function() {
+                    return null
+                },
+                ip: function() {
+                    return ['font-size: 30px']
+                },
+            }
+        }
         if (p === 'hide') {
             opt.kpHeadHide = { note: true }
         }
@@ -189,13 +320,60 @@
             }
         }
 
+        //xw=<JSON>, opt.kpCellExtraWidth(JSON 無法表示之值以字串代號: "__Infinity__"、"__NaN__"、"__undef__"、"__obj__"、"__neg__"=-5)
+        if (q.has('xw')) {
+            let codes = { __Infinity__: Infinity, __NaN__: NaN, __undef__: undefined, __obj__: {}, __neg__: -5 }
+            let xw = JSON.parse(q.get('xw'))
+            if (xw && typeof xw === 'object' && !Array.isArray(xw)) {
+                Object.keys(xw).forEach(function(k) {
+                    if (typeof xw[k] === 'string' && Object.prototype.hasOwnProperty.call(codes, xw[k])) {
+                        xw[k] = codes[xw[k]]
+                    }
+                })
+            }
+            opt.kpCellExtraWidth = xw
+        }
+
+        //css=big, 宿主對 table.wst-table 之樣式(量測用之表同為 table.wst-table, 宿主之字型規則亦作用於量測)
+        if (q.get('css') === 'big') {
+            let st = document.createElement('style')
+            st.textContent = '.wst-table td { font-size: 17px; letter-spacing: 1px; }'
+            document.head.appendChild(st)
+        }
+
         let PH = q.has('ph') ? parseInt(q.get('ph'), 10) : null
+        //xs=<內嵌樣式>, 祖先元素(div#xf)之 style; 未給則不包. 於 Vue 掛載前以原生 DOM 包在 #app 之外(不經 Vue 管理: Vue 每次 patch 皆重寫其管理之元素之 style, 測試端改動祖先之 style 會被還原)
+        let XS = q.has('xs') ? q.get('xs') : null
+        if (XS !== null) {
+            let app = document.getElementById('app')
+            let xf = document.createElement('div')
+            xf.id = 'xf'
+            xf.style.cssText = 'transform-origin: 0 0; ' + XS
+            app.parentNode.insertBefore(xf, app)
+            xf.appendChild(app)
+        }
+        //slot=bar: cell-render 之 cnt 欄另有一個 40px 寬之非文字內容(長條), 文字之量測不含之
+        let cellSlot = '<template v-slot:cell-render="s"><span class="sc" :data-key="s.key" :data-id="s.row.id">{{ s.key }}={{ s.valueFormatted !== undefined ? s.valueFormatted : s.value }}</span></template>'
+        if (slot === 'bar') {
+            cellSlot = '<template v-slot:cell-render="s"><span class="sc" :data-key="s.key">{{ s.value }}</span><i class="bar" v-if="s.key === \'cnt\'" style="display:inline-block;width:40px;height:8px;margin-left:4px;background:#9bd;"></i></template>'
+        }
+        //ht=<預設組>, head-tooltip 之作用域插槽(props: { value, key, order })
+        //  text: 文字內容 key|value|order; empty: 無內容; blank: 只有空白; cnt: 只有 cnt 欄有內容; html: 含巢狀元素; throw: 拋錯(訊息含 CANARY 字樣)
+        let headTips = {
+            text: '<template v-slot:head-tooltip="s">{{ s.key }}|{{ s.value }}|{{ String(s.order) }}</template>',
+            empty: '<template v-slot:head-tooltip="s"></template>',
+            blank: '<template v-slot:head-tooltip="s">   </template>',
+            cnt: '<template v-slot:head-tooltip="s"><template v-if="s.key === \'cnt\'">tip-{{ s.value }}</template></template>',
+            html: '<template v-slot:head-tooltip="s"><b>粗</b>-<i>{{ s.value }}</i> 尾<!-- 註解 --></template>',
+            throw: '<template v-slot:head-tooltip="s">{{ boom() }}</template>',
+        }
         let tpl = '<div>'
             + '<input id="flt" v-model="filterall" placeholder="filter" />'
             + (PH !== null ? '<div id="ph" style="height:' + PH + 'px;">' : '')
             + '<w-smptable-vue ref="t" id="t" :opt="opt" :height="height" :filterall="filterall" style="width:' + W + 'px;' + (PH !== null ? ' height:100%;' : '') + '">'
-            + ((slot === 'cell' || slot === 'both') ? '<template v-slot:cell-render="s"><span class="sc" :data-key="s.key" :data-id="s.row.id">{{ s.key }}={{ s.valueFormatted !== undefined ? s.valueFormatted : s.value }}</span></template>' : '')
+            + ((slot === 'cell' || slot === 'both' || slot === 'bar') ? cellSlot : '')
             + ((slot === 'head' || slot === 'both') ? '<template v-slot:head-render="s"><b class="sh" :data-key="s.key">[{{ s.value }}]</b></template>' : '')
+            + (headTips[q.get('ht')] || '')
             + '</w-smptable-vue>'
             + (PH !== null ? '</div>' : '')
             + '</div>'
@@ -209,6 +387,11 @@
                 opt: opt,
                 height: H,
                 filterall: '',
+            },
+            methods: {
+                boom: function() {
+                    throw new Error('CANARY_tip')
+                },
             },
             mounted: function() {
                 let t = this.$refs.t

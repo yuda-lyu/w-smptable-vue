@@ -186,8 +186,8 @@ describe('unit-diagSites', function() {
                 assert.ok(/^[A-Za-z]+(\[<key>\])?$/.test(key), `行 ${c.loc.start.line}: ${key}`)
             }
         }
-        //各站點數釘住(rd 12: readMap、autoFitColumn、defHeadSort、defHeadSortMethod、kpRowStyle、回呼、language、localeText、showOverlay、defHeadSortingOrder、sortInit、sortChange; warn 12: keys、rows 與 10 種 per-key 項)
-        assert.deepStrictEqual(byKind, { rd: 12, warn: 12, num: 3, int: 1, enum: 2 })
+        //各站點數釘住(rd 12: readMap、autoFitColumn、defHeadSort、defHeadSortMethod、kpRowStyle、回呼、language、localeText、showOverlay、defHeadSortingOrder、sortInit、sortChange; warn 13: keys、rows 與 11 種 per-key 項)
+        assert.deepStrictEqual(byKind, { rd: 12, warn: 13, num: 3, int: 1, enum: 2 })
         //readMap 只以字面鍵呼叫; k 只走 CALLBACK_KEYS
         let rms = findCalls(pn, 'readMap')
         assert.ok(rms.length > 0 && rms.every((c) => c.arguments.length === 1 && isConst(c.arguments[0])), 'readMap 之鍵')
@@ -195,17 +195,17 @@ describe('unit-diagSites', function() {
         assert.strictEqual(loops.length, 1)
         //描述之詞彙: a/an/one of 開頭之種類描述, 或預設之描述
         for (let d of descs) {
-            assert.ok(/^(a |an |one of )/.test(d) || /^(opt\.[A-Za-z]+|\{\}|null|true|false|text|'en'|'center'|\['asc', 'desc', null\])$/.test(d), d)
+            assert.ok(/^(a |an |one of )/.test(d) || /^(opt\.[A-Za-z]+|\{\}|null|true|false|0|text|'en'|'center'|\['asc', 'desc', null\])$/.test(d), d)
         }
         //元件
         let pv = parseFile(path.join(DIR, 'WSmptableVue.vue'))
         let cv = constsOf(pv)
         let labels = []
         let logs = findCalls(pv, 'logErrOnce')
-        assert.strictEqual(logs.length, 6)
+        assert.strictEqual(logs.length, 7)
         for (let c of logs) {
             let a = c.arguments[0]
-            assert.ok(a.type === 'Literal' && /^\[w-smptable-vue\] opt\.[A-Za-z]+ function threw, .+$/.test(a.value), `logErrOnce 行 ${c.loc.start.line}`)
+            assert.ok(a.type === 'Literal' && /^\[w-smptable-vue\] (opt\.[A-Za-z]+ function|head-tooltip slot) threw, .+$/.test(a.value), `logErrOnce 行 ${c.loc.start.line}`)
             labels.push(a.value)
         }
         let hs = findCalls(pv, 'hintState')
@@ -215,14 +215,25 @@ describe('unit-diagSites', function() {
             assert.ok(/^\[w-smptable-vue\] [a-z ,]+$/.test(s), s)
             labels.push(s)
         }
+        //hintOnce(label, safe): 固定詞彙之提示, label 為字面字串(無樣板字串、不含值), safe 只含鍵名(colKey)
+        let hos = findCalls(pv, 'hintOnce')
+        assert.strictEqual(hos.length, 1)
+        for (let c of hos) {
+            let a = c.arguments[0]
+            assert.ok(a.type === 'Literal' && /^\[w-smptable-vue\] opt\.[A-Za-z]+ is not applied when measuring column width$/.test(a.value), `hintOnce 行 ${c.loc.start.line}`)
+            labels.push(a.value)
+            let safe = c.arguments[1]
+            assert.strictEqual(safe.type, 'ObjectExpression')
+            assert.deepStrictEqual(safe.properties.map((p) => p.key.name), ['colKey'], 'safe 只含 colKey')
+        }
         //height: 經本次 opt 之 rd.warn, 鍵與描述為常數
         let ws = findCalls(pv, 'warnOpt')
         assert.strictEqual(ws.length, 1)
         assert.deepStrictEqual(ws[0].arguments.map((n) => n.type === 'Literal' ? n.value : cv[n.name]), ['height', 'a non-negative number or a valid CSS height', '300'])
         descs.push(cv.DESC_HEIGHT)
-        //diag(...) 之第一引數只能是 label 參數(logErrOnce、hintState 之參數)
+        //diag(...) 之第一引數只能是 label 參數(logErrOnce、hintState、hintOnce 之參數)
         let diags = findCalls(pv, 'diag')
-        assert.deepStrictEqual(diags.map((c) => srcOf(c.arguments[0])), ['label', 'label'])
+        assert.deepStrictEqual(diags.map((c) => srcOf(c.arguments[0])), ['label', 'label', 'label'])
         //dist 由現行 src 建置: 每個 label 與描述皆出現在 dist
         let dist = fs.readFileSync(DIST, 'utf8')
         for (let s of new Set([...labels, ...descs])) {
