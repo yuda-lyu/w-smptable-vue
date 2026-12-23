@@ -1,6 +1,5 @@
 .DS_Store
 node_modules
-test-action
 test-html
 /dist-app
 /test/_tmp
