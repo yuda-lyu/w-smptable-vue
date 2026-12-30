@@ -14,9 +14,11 @@
 </head>
 <body>
     <!--
-        相容性宿主頁: 同一份 opt(各自一份副本)同時給 w-aggrid-vue 2.1.87 與 w-smptable-vue, 供測試端比對 getNowData、getDisplayData、getDisplayDataKeys 與點擊表頭後之列序
-        查詢字串: n=列數(預設 300)、p=預設組(basic、methods、auto、hide)
-        資料: hostData.genRows 再混入 keys 以外之鍵(extra)、缺鍵(name)、字串數字(cnt)、undefined(note), 驗取值、過濾與預設比較之邊角
+        相容性宿主頁: 同一份 opt(各自一份副本)同時給已安裝之 w-aggrid-vue 與 w-smptable-vue, 供測試端比對 getNowData、getDisplayData、getDisplayDataKeys 與點擊表頭後之列序
+        查詢字串: n=列數(預設 300)、p=預設組(basic、methods、auto、hide、scope、builtin)
+        資料: hostData.genRows 再混入 keys 以外之鍵(extra)、缺鍵(name)、undefined(note), 驗取值、過濾與預設比較之邊角; 字串數字(cnt)只於 auto 組混入(預設比較對同一欄混有數字與字串者, 兩元件之規則刻意不同, 由 unit-sortCore SC12 驗)
+        scope: 過濾之比對範圍(note 為隱藏欄; cnt、name 有格式化函數, cnt 為奇數者回傳 null 即維持原值)
+        builtin: keys 含 Object.prototype 之成員名, 各列依序為自有字串、自有物件與另一自有鍵、自有 null、皆不具(以 JSON.parse 建立, 使 '__proto__' 為自有鍵)
     -->
     <div id="app"></div>
     <script>
@@ -36,7 +38,7 @@
                 if (i % 11 === 0) {
                     delete r.name
                 }
-                if (i % 13 === 0) {
+                if (i % 13 === 0 && p === 'auto') {
                     r.cnt = String(r.cnt)
                 }
                 if (i % 17 === 0) {
@@ -65,6 +67,23 @@
             }
             if (p === 'hide') {
                 opt.kpHeadHide = { ip: true }
+            }
+            if (p === 'scope') {
+                opt.kpHeadHide = { note: true }
+                opt.kpCellFormat = {
+                    cnt: function(v) {
+                        return v % 2 === 0 ? 'No.' + v : null
+                    },
+                    name: function(v) {
+                        return v === undefined ? 'NONAME' : v.toUpperCase()
+                    },
+                }
+            }
+            if (p === 'builtin') {
+                opt = {
+                    keys: ['id', '__proto__', 'constructor', 'toString'],
+                    rows: JSON.parse('[{"id":"p0","__proto__":"v0"},{"id":"p1","__proto__":{"x":1},"constructor":"c1"},{"id":"p2","__proto__":null},{"id":"p3"}]'),
+                }
             }
             return opt
         }

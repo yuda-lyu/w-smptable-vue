@@ -1,4 +1,4 @@
-//getLangText 之單元測試: 內建文字與 w-aggrid-vue 2.1.87 之 getLangText 相同(oracle 為已安裝之 w-aggrid-vue 原始碼)
+//getLangText 之單元測試: 內建文字與已安裝之 w-aggrid-vue 之 getLangText 相同(oracle 為已安裝之 w-aggrid-vue 原始碼)
 import assert from 'assert'
 import getLangText from '../src/components/getLangText.mjs'
 import agGetLangText from 'w-aggrid-vue/src/components/getLangText.mjs'

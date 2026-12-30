@@ -1,4 +1,3 @@
-import get from 'lodash-es/get.js'
 import isnull from 'wsemi/src/isnull.mjs'
 import isundefined from 'wsemi/src/isundefined.mjs'
 import isenum from 'wsemi/src/isenum.mjs'
@@ -6,6 +5,7 @@ import isfun from 'wsemi/src/isfun.mjs'
 import isearr from 'wsemi/src/isearr.mjs'
 import cdbl from 'wsemi/src/cdbl.mjs'
 import cvCellText from 'w-component-vue/src/js/cvCellText.mjs'
+import getRowValue from 'w-component-vue/src/js/getRowValue.mjs'
 
 
 /**
@@ -112,9 +112,22 @@ function unscaleWidth(w, k) {
 
 
 /**
- * 取得儲存格之原值與顯示字串，有kpCellFormat函數者以其回傳值(null與undefined代表維持原值)顯示，同w-aggrid-vue 2.1.84之cvCellTextByParams
+ * 將文字依CSS之white-space為nowrap或normal時之空白規則摺疊: 連續之空格、定位字元(tab)與換行視為一個空格，首尾者不佔寬，供欄寬量測時取得實際顯示之文字
  *
- * 顯示字串由w-component-vue之cvCellText轉換(與w-aggrid-vue重複之函數，統一由w-component-vue提供)
+ * 只處理半形空格、tab、\r、\n；全形空格、不換行空格(U+00A0)等不摺疊，照原樣計寬
+ *
+ * @param {String} t 輸入文字
+ * @returns {String} 回傳摺疊後之文字，無須摺疊者回傳原字串
+ */
+function collapseSpace(t) {
+    return t.replace(/[ \t\r\n]+/g, ' ').replace(/^ | $/g, '')
+}
+
+
+/**
+ * 取得儲存格之原值與顯示字串，有kpCellFormat函數者以其回傳值(null與undefined代表維持原值)顯示，同w-aggrid-vue之cvCellTextByParams；畫面、欄寬量測與filterall之比對共用
+ *
+ * 原值由w-component-vue之getRowValue取得(取值同getNowData、getDisplayData)，顯示字串由其cvCellText轉換
  *
  * @param {Object} row 輸入列物件
  * @param {String} key 輸入欄位key
@@ -123,7 +136,7 @@ function unscaleWidth(w, k) {
  * @returns {Object} 回傳{ value, valueFormatted, text }，valueFormatted僅於有格式化函數時才有(可能為null/undefined)
  */
 function getCellInfo(row, key, funFormat, onError = null) {
-    let value = get(row, key)
+    let value = getRowValue(row, key)
     if (!isfun(funFormat)) {
         return { value, valueFormatted: undefined, text: cvCellText(value) }
     }
@@ -215,7 +228,9 @@ function calcColWidth({ headTextW, cellTextW, sortable, fixed, min, max }) {
 
 
 /**
- * 依容器寬度調整欄寬: autoFit為true且欄寬合計小於容器寬時依比例放寬至恰等於容器寬(各欄取整數，餘數給最末欄)，否則原樣回傳
+ * 依容器寬度調整欄寬: autoFit為true且欄寬合計小於容器寬時依比例放寬至恰等於容器寬，否則原樣回傳
+ *
+ * 各欄取整數且不小於放寬前之寬(無條件捨去後小於原寬者取原寬之無條件進位)，差額由最末欄吸收；最末欄因此小於原寬時不放寬，原樣回傳
  *
  * @param {Array} ws 輸入各欄寬陣列
  * @param {Number} containerW 輸入容器可用寬度
@@ -238,12 +253,13 @@ function fitColWidths(ws, containerW, autoFit) {
     let rs = []
     let acc = 0
     for (let i = 0; i < ws.length; i++) {
-        let w = Math.floor(ws[i] * r)
+        let w = Math.max(Math.floor(ws[i] * r), Math.ceil(ws[i]))
         rs.push(w)
         acc += w
     }
-    rs[rs.length - 1] += cw - acc
-    return rs
+    let last = rs.length - 1
+    rs[last] += cw - acc
+    return rs[last] >= ws[last] ? rs : ws.slice()
 }
 
 
@@ -304,6 +320,7 @@ export {
     calcScaleX,
     unscaleWidth,
     vnodesText,
+    collapseSpace,
     getCellInfo,
     calcVisibleRange,
     calcColWidth,

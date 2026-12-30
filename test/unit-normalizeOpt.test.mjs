@@ -1,5 +1,5 @@
 //normalizeOpt 之單元測試: opt 各鍵之預設、無效值之處置與提示(固定詞彙、不含值)
-//規格: README 之 API 一覽(元件 JSDoc); 與 w-aggrid-vue 2.1.84 changeOpt 同義之鍵依其行為, 新增鍵與提示依跨套件規格〈輸入參數之檢測機制〉K3(opt.debug)、V4、V11、V19、V20、§7.1
+//規格: README 之 API 一覽(元件 JSDoc); 與 w-aggrid-vue 之 changeOpt 同義之鍵依其行為, 新增鍵與提示依跨套件規格〈輸入參數之檢測機制〉K3(opt.debug)、V4、V11、V19、V20、§7.1
 //提示之出口為 wsemi getOptReader(opt.debug 恰為 true 才輸出; opt.funLog 以 (msg, { fn, reason, key }) 呼叫, 未給則 console.warn; 同一鍵每個行程一次); 各案以 getOptReader.resetWarned() 重設去重表
 import assert from 'assert'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
@@ -89,9 +89,17 @@ describe('unit-normalizeOpt', function() {
         assert.deepStrictEqual(warns, [])
     })
 
-    it('NO3 opt.keys 無效(未給、非非空陣列、讀取拋錯): invalid; debug 時提示 keys 之固定訊息', function() {
-        let msg = `${P} invalid opt.keys: must be a non-empty array, ignored`
-        for (let v of [undefined, null, [], 'a', { a: 1 }, CANARY]) {
+    it('NO3 opt.keys 無效(未給、非非空陣列、含字串與數字以外之項、讀取拋錯、偽裝為陣列之物件): invalid; debug 時提示 keys 之固定訊息', function() {
+        let msg = `${P} invalid opt.keys: must be a non-empty array of strings or numbers, ignored`
+        //getter, 讀取第 0 項即拋錯之陣列
+        let bad = ['a']
+        Object.defineProperty(bad, 0, {
+            get() {
+                throw new Error(CANARY)
+            },
+        })
+        let fake = { [Symbol.toStringTag]: 'Array', length: 1, 0: 'a' }
+        for (let v of [undefined, null, [], 'a', { a: 1 }, CANARY, fake, bad, ['a', Symbol(CANARY)], ['a', null], ['a', undefined], [true], [['a']], [{}], [1n], new Array(2)]) {
             let { r, msgs } = runDebug({ keys: v, rows: [] })
             assert.strictEqual(r.status, 'invalid')
             assert.deepStrictEqual(msgs, [msg])
@@ -110,7 +118,7 @@ describe('unit-normalizeOpt', function() {
 
     it('NO4 opt.rows 非陣列: invalid; debug 時提示 rows 之固定訊息; 空陣列為有效', function() {
         let msg = `${P} invalid opt.rows: must be an array, ignored`
-        for (let v of [undefined, null, {}, 'x', 1]) {
+        for (let v of [undefined, null, {}, 'x', 1, { [Symbol.toStringTag]: 'Array', length: 0 }]) {
             let { r, msgs } = runDebug({ keys: ['a'], rows: v })
             assert.strictEqual(r.status, 'invalid')
             assert.deepStrictEqual(msgs, [msg])
@@ -852,6 +860,73 @@ describe('unit-normalizeOpt', function() {
         let { r: r3, warns } = runSilent(base({ kpCellExtraWidth: { a: -1, b: 'x' } }))
         assert.deepStrictEqual(r3.cfg.kpCellExtraWidth, { a: 0, b: 0 })
         assert.deepStrictEqual(warns, [])
+    })
+
+    it('NO30 opt.keys 為非空陣列且各項為字串或數字即收下: 空字串、重複者、數字鍵; 各 per-key 選項以其文字為鍵', function() {
+        //spec: keys 須為非空陣列, 各項為字串(可為空字串)或數字; 重複者照收
+        for (let keys of [[''], ['', 'a'], [0], [1, 'b', 1], ['a', 'a'], [NaN]]) {
+            let { r, msgs } = runDebug({ keys, rows: [] })
+            assert.strictEqual(r.status, 'ok', JSON.stringify(keys))
+            assert.deepStrictEqual(r.cfg.keys, keys)
+            assert.deepStrictEqual(Object.keys(r.cfg.kpHead).sort(), Array.from(new Set(keys.map(String))).sort())
+            assert.deepStrictEqual(msgs, [])
+        }
+        let r = normalizeOpt({ keys: ['', 1], rows: [], kpHead: { '': 'E', '1': 'N' }, kpHeadHide: { 1: true }, kpCellAlignH: { '': 'left' }, sortInit: { key: '', order: 'asc' } })
+        assert.deepStrictEqual(r.cfg.kpHead, { '': 'E', '1': 'N' })
+        assert.deepStrictEqual(r.cfg.kpHeadHide, { '': false, '1': true })
+        assert.deepStrictEqual(r.cfg.kpCellAlignH, { '': 'left', '1': 'center' })
+        assert.deepStrictEqual(r.cfg.sortInit, { key: '', order: 'asc' })
+    })
+
+    it('NO31 kpHeadSortMethod、kpHeadSort 之各鍵: null、undefined 為未給(用 def* 之值, 不提示); 不合者用 def* 之值並提示一次, 不含值', function() {
+        //spec: 各 key 之值為 undefined、null 者視為未給, 取預設; kpHeadSortMethod 之值須為函數或非空字串; kpHeadSort 以真值判斷
+        let f = () => 0
+        let msg = `${P} invalid opt.kpHeadSortMethod[<key>]: must be a function or a non-empty string, using default opt.defHeadSortMethod`
+        for (let v of [null, undefined]) {
+            let { r, msgs } = runDebug(base({ defHeadSortMethod: f, kpHeadSortMethod: { a: v, b: 'auto' }, defHeadSort: true, kpHeadSort: { a: v, b: false } }))
+            assert.deepStrictEqual(r.cfg.kpHeadSortMethod, { a: f, b: 'auto' }, String(v))
+            assert.deepStrictEqual(r.cfg.kpHeadSort, { a: true, b: false }, String(v))
+            assert.deepStrictEqual(msgs, [])
+            assert.deepStrictEqual(normalizeOpt(base({ defHeadSort: false, kpHeadSort: { a: v, b: true } })).cfg.kpHeadSort, { a: false, b: true })
+        }
+        for (let v of [5, 0, '', true, {}, [], NaN, Symbol(CANARY), { [CANARY]: 1 }]) {
+            let { r, msgs } = runDebug(base({ defHeadSortMethod: f, kpHeadSortMethod: { a: v, b: 'auto' } }))
+            assert.deepStrictEqual(r.cfg.kpHeadSortMethod, { a: f, b: 'auto' })
+            assert.deepStrictEqual(msgs, [msg])
+        }
+        //kpHeadSort 以真值判斷
+        for (let v of [0, '', NaN, false]) {
+            assert.strictEqual(normalizeOpt(base({ kpHeadSort: { a: v } })).cfg.kpHeadSort.a, false)
+        }
+        for (let v of [1, 'x', {}, true]) {
+            assert.strictEqual(normalizeOpt(base({ defHeadSort: false, kpHeadSort: { a: v } })).cfg.kpHeadSort.a, true)
+        }
+        //讀取即拋錯者為無效
+        let bad = () => Object.defineProperty({}, 'a', {
+            enumerable: true,
+            get() {
+                throw new Error(CANARY)
+            },
+        })
+        let { r, msgs } = runDebug(base({ defHeadSortMethod: f, kpHeadSortMethod: bad(), kpHeadSort: bad() }))
+        assert.deepStrictEqual([r.cfg.kpHeadSortMethod.a, r.cfg.kpHeadSort.a], [f, true])
+        assert.deepStrictEqual(msgs, [`${P} invalid opt.kpHeadSort[<key>]: must be a boolean, using default opt.defHeadSort`, msg])
+    })
+
+    it('NO32 各 per-key 選項之值為 null、undefined 時皆視為未給: 取預設且不提示', function() {
+        let maps = ['kpHead', 'kpHeadWidth', 'kpCellExtraWidth', 'kpHeadAlignH', 'kpHeadSort', 'kpHeadSortMethod', 'kpHeadHide', 'kpRowStyle', 'kpColStyle', 'kpCellFormat', 'kpCellAlignH', 'kpHeadSortingOrder', 'localeText']
+        let e = normalizeOpt(base()).cfg
+        for (let v of [null, undefined]) {
+            let extra = {}
+            for (let m of maps) {
+                extra[m] = { a: v }
+            }
+            let { r, msgs } = runDebug(base(extra))
+            assert.deepStrictEqual(msgs, [], String(v))
+            for (let m of maps) {
+                assert.deepStrictEqual(r.cfg[m], e[m], `${m} ${v}`)
+            }
+        }
     })
 
 })

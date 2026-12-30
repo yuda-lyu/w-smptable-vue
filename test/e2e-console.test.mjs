@@ -19,7 +19,7 @@ let WARN_LABELS = [
     `${PREFIX} invalid opt.kpHeadSortingOrder[<key>]: must be a non-empty array of 'asc', 'desc' or null, using default opt.defHeadSortingOrder`,
     `${PREFIX} invalid opt.sortChange: must be a function, using the default`,
 ]
-let KEYS_MSG = `${PREFIX} invalid opt.keys: must be a non-empty array, ignored`
+let KEYS_MSG = `${PREFIX} invalid opt.keys: must be a non-empty array of strings or numbers, ignored`
 let HEIGHT_MSG = `${PREFIX} invalid opt.height: must be a non-negative number or a valid CSS height, using default 300`
 let LABEL_TOTAL_H = `${PREFIX} the total height of rows exceeds the browser limit, the rows beyond it can not be scrolled to`
 let LABEL_UNBOUNDED = `${PREFIX} the table height is not limited, all rows are rendered without virtual scrolling`
@@ -355,7 +355,7 @@ describe('e2e-console', function() {
     })
 
     it('EC8 總高超過瀏覽器之元素高度上限: 提示一次; 同一資料再次版面計算不重複; 資料改變(列數)或列高改變再提示; 未超過者不提示', async function() {
-        //2000 列 x 20000px = 40000000px > 33554428px(Chromium 之上限)
+        //2000 列 x 20000px = 40000000px, 高於 Chromium 實測之表格最大高度 33554432px
         let ctx = await openPage(pageUrl('table.html', '?n=2000&rh=20000'))
         try {
             let page = ctx.page

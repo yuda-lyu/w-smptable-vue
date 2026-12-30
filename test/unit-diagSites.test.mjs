@@ -4,10 +4,10 @@ import fs from 'fs'
 import path from 'path'
 import assert from 'assert'
 import { parseCode, parseFile, findNameRefs, findCalls, evalLabel } from './tools/scanSrc.mjs'
+import { getUmd } from './tools/srcDist.mjs'
 
 
 let DIR = path.resolve('src/components')
-let DIST = path.resolve('dist/w-smptable-vue.umd.js')
 let CONSTS = { PRE: '[w-smptable-vue]', DEF_ROW_HEIGHT: 34, DEF_ROW_BUFFER: 10 }
 
 
@@ -153,7 +153,7 @@ describe('unit-diagSites', function() {
         assert.strictEqual(constsOf(pn).TAG, 'w-smptable-vue')
     })
 
-    it('DS3 提示皆為固定詞彙: normalizeOpt 之 rd、rd.warn 之鍵與描述只取常數; 元件之 logErrOnce 為字面字串、狀態訊息與 height 之描述為模組常數, diag 只轉交已檢之 label', function() {
+    it('DS3 提示皆為固定詞彙: normalizeOpt 之 rd、rd.warn 之鍵與描述只取常數; 元件之 logErrOnce 為字面字串(事件回呼者以 callFun 之固定名稱組成)、狀態訊息與 height、filterall 之描述為模組常數, diag 只轉交已檢之 label', async function() {
         //spec: V19 固定詞彙、V20 不回顯值(訊息只由程式常數組成)
         let pn = parseFile(path.join(DIR, 'normalizeOpt.mjs'))
         let cn = constsOf(pn)
@@ -186,8 +186,10 @@ describe('unit-diagSites', function() {
                 assert.ok(/^[A-Za-z]+(\[<key>\])?$/.test(key), `行 ${c.loc.start.line}: ${key}`)
             }
         }
-        //各站點數釘住(rd 12: readMap、autoFitColumn、defHeadSort、defHeadSortMethod、kpRowStyle、回呼、language、localeText、showOverlay、defHeadSortingOrder、sortInit、sortChange; warn 13: keys、rows 與 11 種 per-key 項)
-        assert.deepStrictEqual(byKind, { rd: 12, warn: 13, num: 3, int: 1, enum: 2 })
+        //各站點數釘住(rd 12: readMap、autoFitColumn、defHeadSort、defHeadSortMethod、kpRowStyle、回呼、language、localeText、showOverlay、defHeadSortingOrder、sortInit、sortChange; warn 15: keys、rows 與全部 13 種 per-key 項)
+        assert.deepStrictEqual(byKind, { rd: 12, warn: 15, num: 3, int: 1, enum: 2 })
+        let perKeys = sites.filter((c) => c.arguments[0].type === 'Literal' && c.arguments[0].value.endsWith('[<key>]')).map((c) => c.arguments[0].value.replace('[<key>]', '')).sort()
+        assert.deepStrictEqual(perKeys, ['kpCellAlignH', 'kpCellExtraWidth', 'kpCellFormat', 'kpColStyle', 'kpHead', 'kpHeadAlignH', 'kpHeadHide', 'kpHeadSort', 'kpHeadSortMethod', 'kpHeadSortingOrder', 'kpHeadWidth', 'kpRowStyle', 'localeText'], '每種 per-key 選項之無效項皆有提示')
         //readMap 只以字面鍵呼叫; k 只走 CALLBACK_KEYS
         let rms = findCalls(pn, 'readMap')
         assert.ok(rms.length > 0 && rms.every((c) => c.arguments.length === 1 && isConst(c.arguments[0])), 'readMap 之鍵')
@@ -202,11 +204,29 @@ describe('unit-diagSites', function() {
         let cv = constsOf(pv)
         let labels = []
         let logs = findCalls(pv, 'logErrOnce')
-        assert.strictEqual(logs.length, 7)
-        for (let c of logs) {
+        assert.strictEqual(logs.length, 10)
+        let tpls = logs.filter((c) => c.arguments[0].type === 'TemplateLiteral')
+        for (let c of logs.filter((c) => !tpls.includes(c))) {
             let a = c.arguments[0]
-            assert.ok(a.type === 'Literal' && /^\[w-smptable-vue\] (opt\.[A-Za-z]+ function|head-tooltip slot) threw, .+$/.test(a.value), `logErrOnce 行 ${c.loc.start.line}`)
+            assert.ok(a.type === 'Literal' && /^\[w-smptable-vue\] ((opt\.[A-Za-z]+ function|head-tooltip slot) threw|filterall can not be compared with the rows|some values of the column can not be compared), .+$/.test(a.value), `logErrOnce 行 ${c.loc.start.line}`)
             labels.push(a.value)
+        }
+        //事件回呼: 唯一之樣板字串在 callFun, 其 name 於各呼叫處為字面字串, 或 enterHover、leaveHover 之 kind(只以 'cell'、'row' 呼叫)加固定字尾
+        assert.strictEqual(tpls.length, 1)
+        assert.strictEqual(evalLabel(tpls[0].arguments[0], { name: 'NAME' }), '[w-smptable-vue] opt.NAME function threw, the error is ignored')
+        labels.push('function threw, the error is ignored')
+        let names = []
+        for (let c of findCalls(pv, 'callFun')) {
+            let a = c.arguments[0]
+            let vs = a.type === 'Literal' ? [a.value] : ['cell', 'row'].map((kind) => evalLabel(a, { kind }))
+            names.push(...vs)
+        }
+        assert.deepStrictEqual(names.sort(), ['cellClick', 'cellDbClick', 'cellMouseEnter', 'cellMouseLeave', 'rowClick', 'rowDbClick', 'rowMouseEnter', 'rowMouseLeave', 'sortChange'], '全部事件回呼皆經 callFun, 各一處')
+        let kinds = [...findCalls(pv, 'enterHover'), ...findCalls(pv, 'leaveHover')].map((c) => srcOf(c.arguments[0]))
+        assert.ok(kinds.length > 0 && kinds.every((k) => ['cell', 'row', 'kind'].includes(k)), JSON.stringify(kinds))
+        //事件回呼不得於 callFun 以外呼叫: 無 cfg.<回呼名>(...) 之直接呼叫
+        for (let name of names) {
+            assert.strictEqual(findCalls(pv, name).length, 0, `${name} 之直接呼叫`)
         }
         let hs = findCalls(pv, 'hintState')
         assert.deepStrictEqual(hs.map((c) => srcOf(c.arguments[0])), ['LABEL_TOTAL_H', 'LABEL_UNBOUNDED'])
@@ -226,18 +246,17 @@ describe('unit-diagSites', function() {
             assert.strictEqual(safe.type, 'ObjectExpression')
             assert.deepStrictEqual(safe.properties.map((p) => p.key.name), ['colKey'], 'safe 只含 colKey')
         }
-        //height: 經本次 opt 之 rd.warn, 鍵與描述為常數
-        let ws = findCalls(pv, 'warnOpt')
-        assert.strictEqual(ws.length, 1)
-        assert.deepStrictEqual(ws[0].arguments.map((n) => n.type === 'Literal' ? n.value : cv[n.name]), ['height', 'a non-negative number or a valid CSS height', '300'])
-        descs.push(cv.DESC_HEIGHT)
+        //height、filterall: 經本次 opt 之 rd.warn, 鍵與描述為常數
+        let ws = findCalls(pv, 'warnOpt').map((c) => c.arguments.map((n) => n.type === 'Literal' ? n.value : cv[n.name]))
+        assert.deepStrictEqual(ws, [['height', 'a non-negative number or a valid CSS height', '300'], ['filterall', 'a string or a number', '\'\'']])
+        descs.push(cv.DESC_HEIGHT, cv.DESC_FILTERALL)
         //diag(...) 之第一引數只能是 label 參數(logErrOnce、hintState、hintOnce 之參數)
         let diags = findCalls(pv, 'diag')
         assert.deepStrictEqual(diags.map((c) => srcOf(c.arguments[0])), ['label', 'label', 'label'])
-        //dist 由現行 src 建置: 每個 label 與描述皆出現在 dist
-        let dist = fs.readFileSync(DIST, 'utf8')
+        //打包: 每個 label 與描述皆出現在自現行 src 打包之 umd(e2e 所載入者)
+        let umd = (await getUmd()).replace(/\\'/g, '\'')
         for (let s of new Set([...labels, ...descs])) {
-            assert.ok(dist.includes(s.replace(CONSTS.PRE + ' ', '')), `dist 缺: ${s}`)
+            assert.ok(umd.includes(s.replace(CONSTS.PRE + ' ', '')), `umd 缺: ${s}`)
         }
     })
 

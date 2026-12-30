@@ -29,7 +29,7 @@
 <nav >
     
     
-    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-WSmptableVue.html">WSmptableVue</a></li></ul><h3>Global</h3><ul><li><a href="global.html#CELL_PAD_X">CELL_PAD_X</a></li><li><a href="global.html#COL_W_FLOOR">COL_W_FLOOR</a></li><li><a href="global.html#DEFAULT_SORTING_ORDER">DEFAULT_SORTING_ORDER</a></li><li><a href="global.html#DEF_ROW_HEIGHT">DEF_ROW_HEIGHT</a></li><li><a href="global.html#FONT_SIG_PROPS">FONT_SIG_PROPS</a></li><li><a href="global.html#HEAD_ICON_W">HEAD_ICON_W</a></li><li><a href="global.html#OPT_KEYS">OPT_KEYS</a></li><li><a href="global.html#TAG">TAG</a></li><li><a href="global.html#calcColWidth">calcColWidth</a></li><li><a href="global.html#calcScaleX">calcScaleX</a></li><li><a href="global.html#calcVisibleRange">calcVisibleRange</a></li><li><a href="global.html#defaultComparator">defaultComparator</a></li><li><a href="global.html#fitColWidths">fitColWidths</a></li><li><a href="global.html#getCellInfo">getCellInfo</a></li><li><a href="global.html#getComparator">getComparator</a></li><li><a href="global.html#getFontSig">getFontSig</a></li><li><a href="global.html#getLangText">getLangText</a></li><li><a href="global.html#getNextOrder">getNextOrder</a></li><li><a href="global.html#isSortingOrder">isSortingOrder</a></li><li><a href="global.html#normalizeOpt">normalizeOpt</a></li><li><a href="global.html#sortRows">sortRows</a></li><li><a href="global.html#unscaleWidth">unscaleWidth</a></li><li><a href="global.html#vnodesText">vnodesText</a></li></ul>
+    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-WSmptableVue.html">WSmptableVue</a></li></ul><h3>Global</h3><ul><li><a href="global.html#CELL_PAD_X">CELL_PAD_X</a></li><li><a href="global.html#COL_W_FLOOR">COL_W_FLOOR</a></li><li><a href="global.html#DEFAULT_SORTING_ORDER">DEFAULT_SORTING_ORDER</a></li><li><a href="global.html#DEF_ROW_HEIGHT">DEF_ROW_HEIGHT</a></li><li><a href="global.html#FONT_SIG_PROPS">FONT_SIG_PROPS</a></li><li><a href="global.html#HEAD_ICON_W">HEAD_ICON_W</a></li><li><a href="global.html#OPT_KEYS">OPT_KEYS</a></li><li><a href="global.html#RANK_MISSING">RANK_MISSING</a></li><li><a href="global.html#TAG">TAG</a></li><li><a href="global.html#calcColWidth">calcColWidth</a></li><li><a href="global.html#calcScaleX">calcScaleX</a></li><li><a href="global.html#calcVisibleRange">calcVisibleRange</a></li><li><a href="global.html#collapseSpace">collapseSpace</a></li><li><a href="global.html#defaultComparator">defaultComparator</a></li><li><a href="global.html#fitColWidths">fitColWidths</a></li><li><a href="global.html#getCellInfo">getCellInfo</a></li><li><a href="global.html#getComparator">getComparator</a></li><li><a href="global.html#getFontSig">getFontSig</a></li><li><a href="global.html#getLangText">getLangText</a></li><li><a href="global.html#getNextOrder">getNextOrder</a></li><li><a href="global.html#isSortingOrder">isSortingOrder</a></li><li><a href="global.html#normalizeOpt">normalizeOpt</a></li><li><a href="global.html#sortRows">sortRows</a></li><li><a href="global.html#unscaleWidth">unscaleWidth</a></li><li><a href="global.html#vnodesText">vnodesText</a></li></ul>
     
 </nav>
 
@@ -77,13 +77,13 @@
         <td>Object</td>
         <td>-</td>
         <td><b>Yes</b></td>
-        <td>輸入資料設定物件，未給(null、undefined)時表格維持空白；有給予但非一般物件(原型為Object.prototype或null)時表格不更新；只讀其自有屬性(含各per-key物件)；各鍵給了而無效時改用預設，只在opt.debug為true時提示(見opt.debug)</td>
+        <td>輸入資料設定物件，未給(null、undefined)時表格為空白，由有效之設定改為未給時清空(欄、列與排序狀態皆清除)；有給予但非一般物件(原型為Object.prototype或null)時表格不更新(維持現況)；只讀其自有屬性(含各per-key物件)；各鍵給了而無效時改用預設，只在opt.debug為true時提示(見opt.debug)</td>
     </tr><tr>
         <td><code>opt.keys</code></td>
         <td>Array</td>
         <td>-</td>
         <td><b>Yes</b></td>
-        <td>輸入資料各欄位keys，須為非空陣列，否則表格不更新(opt.debug為true時提示)</td>
+        <td>輸入資料各欄位keys，須為非空陣列，各項須為字串(可為空字串)或數字，否則表格不更新(opt.debug為true時提示)</td>
     </tr><tr>
         <td><code>opt.rows</code></td>
         <td>Array</td>
@@ -107,13 +107,13 @@
         <td>Number</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入cell預設最大寬度數字(px)，須為有限數(可為數字字串)，預設為null</td>
+        <td>輸入cell預設最大寬度數字(px)，須為有限數(可為數字字串)，預設為null；autoFitColumn為true時此為放寬前之寬度，放寬後可超過</td>
     </tr><tr>
         <td><code>opt.kpHeadWidth</code></td>
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應cell之寬度物件(px)，值須為有限數(可為數字字串)，預設各key值為undefined；未給之欄依全部列之顯示文字(有kpCellFormat者用其結果)量測一次後固定(不同於w-aggrid-vue之預設200px)，給予之欄不量測(大量列時可免量測之成本)，欄位使用cell-render或head-render slot時建議給予</td>
+        <td>輸入key對應cell之寬度物件(px)，值須為有限數(可為數字字串)，預設各key值為undefined；未給之欄依全部列之顯示文字(有kpCellFormat者用其結果)量測一次後固定(不同於w-aggrid-vue之預設200px)，給予之欄不量測(大量列時可免量測之成本)，欄位使用cell-render或head-render slot時建議給予；autoFitColumn為true時此為放寬前之寬度，放寬後可超過</td>
     </tr><tr>
         <td><code>opt.kpCellExtraWidth</code></td>
         <td>Object</td>
@@ -143,19 +143,19 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應head之是否允許排序物件，值以真值判斷，預設各key值為defHeadSort</td>
+        <td>輸入key對應head之是否允許排序物件，值以真值判斷，null、undefined視為未給，預設各key值為defHeadSort；只決定能否點擊表頭排序，不可排序之欄仍可由sortInit作為排序依據</td>
     </tr><tr>
         <td><code>opt.defHeadSortMethod</code></td>
         <td>function|String</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入head預設之排序方式函數或字串，若需自行定義則給予函數(簽名同ag-grid之comparator: (valueA, valueB, nodeA, nodeB, isInverted)，nodeA與nodeB只有data屬性(該列物件)，isInverted為是否降冪，回傳負數代表A在前，降冪時元件將結果乘以-1)，若需使用內建的自動轉型判斷方式則給予'auto'字串，預設為null(同ag-grid-community 31.3.4之預設比較：null與undefined最前，其餘以>與<比較)；比較結果相同者維持原序</td>
+        <td>輸入head預設之排序方式函數或字串，若需自行定義則給予函數(簽名同ag-grid之comparator: (valueA, valueB, nodeA, nodeB, isInverted)，nodeA與nodeB只有data屬性(該列物件)，isInverted為是否降冪，回傳負數代表A在前，降冪時元件將結果乘以-1)，若需使用內建的自動轉型判斷方式則給予'auto'字串，預設為null(預設比較)；比較結果相同者維持原序，函數拋錯或其結果無法轉為數字者視為相同並於console提示一次(不含錯誤文字)。預設比較於全為數字或全為字串之欄同ag-grid-community 31.3.4(null與undefined最前，其餘以>與<比較)；同一欄混有不同型別者，升冪之次序為null與undefined、數字(含布林、Date，與可轉為數字之字串)、其餘字串(依字元碼)、無法比較者(NaN、Symbol、無法轉為原始值之物件)，結果與輸入次序無關</td>
     </tr><tr>
         <td><code>opt.kpHeadSortMethod</code></td>
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應head之排序方式函數或字串，同defHeadSortMethod，預設各key值為defHeadSortMethod</td>
+        <td>輸入key對應head之排序方式函數或字串，同defHeadSortMethod，預設各key值為defHeadSortMethod；null、undefined視為未給，值非函數且非非空字串者亦用defHeadSortMethod</td>
     </tr><tr>
         <td><code>opt.defHeadSortingOrder</code></td>
         <td>Array</td>
@@ -179,13 +179,13 @@
         <td>function</td>
         <td><code>()=>{}</code></td>
         <td>No</td>
-        <td>輸入點擊表頭改變排序之觸發事件，傳入{ key, order }，order為'asc'、'desc'或null(不排序)，預設為()=>{}(本元件新增之鍵)</td>
+        <td>輸入點擊表頭改變排序之觸發事件，傳入{ key, order }，order為'asc'、'desc'或null(不排序)，於顯示列重新排序之後觸發(有無法比較之值時亦觸發)，預設為()=>{}(本元件新增之鍵)；函數拋錯時同rowClick</td>
     </tr><tr>
         <td><code>opt.kpHeadHide</code></td>
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應head是否隱藏物件，值須為布林，預設各key值為false</td>
+        <td>輸入key對應head是否隱藏物件，值須為布林，預設各key值為false；隱藏之欄仍可由sortInit作為排序依據，亦仍參與filterall之比對</td>
     </tr><tr>
         <td><code>opt.kpRowStyle</code></td>
         <td>Object</td>
@@ -197,7 +197,7 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應col style之物件，可設定各key欄之函數(無引數)，回傳之style合併於該欄各儲存格，預設各key值為undefined；不宜改變高度與上下內距，以免列高不固定。欄寬量測時該欄之儲存格同樣帶此style(寫法與顯示時相同，由Vue處理)，故字級、字距、字重、字型、大小寫轉換等改變文字寬度之style計入欄寬(只改文字色、底色者與未給相同)；量測於每次套用opt時進行一次，函數回傳值於其後改變、網頁字型於其後載入完成，皆不重新量測(須重新給予opt)；內距、邊框、寬度等盒模型style不計入欄寬(須以kpCellExtraWidth補足)，transform、scale、rotate於量測時略過；函數拋錯或回傳非物件(字串、null、陣列等)時視為未給(拋錯於console提示一次，不含錯誤文字)</td>
+        <td>輸入key對應col style之物件，可設定各key欄之函數(無引數)，回傳之style合併於該欄各儲存格，預設各key值為undefined；不宜改變高度與上下內距，以免列高不固定。欄寬量測時該欄之儲存格同樣帶此style(寫法與顯示時相同，由Vue處理)，故字級、字距、字重、字型、大小寫轉換等改變文字寬度之style計入欄寬(只改文字色、底色者與未給相同)；量測於每次套用opt時進行一次，網頁字型於其後載入完成(document.fonts之loadingdone)時再量一次，函數回傳值於其後改變則不重新量測(須重新給予opt)；函數於每次重建各欄時供顯示用者每欄呼叫一次，未給kpHeadWidth之欄量測時另呼叫一次，與列數及捲動無關；內距、邊框、寬度等盒模型style不計入欄寬(須以kpCellExtraWidth補足)，transform、scale、rotate於量測時略過；函數拋錯或回傳非物件(字串、null、陣列等)時視為未給(拋錯於console提示一次，不含錯誤文字)</td>
     </tr><tr>
         <td><code>opt.defCellAlignH</code></td>
         <td>String</td>
@@ -215,13 +215,13 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應cell之值格式化函數物件，函數簽名為(value, key, row, params)，params恆為null(本元件無ag-grid之params)，回傳顯示字串，回傳null或undefined代表不格式化維持原值；作用於顯示與欄寬量測，排序與過濾仍依原值；與cell-render slot可並用，slot props之value為原值、valueFormatted為格式化值；函數拋錯時於console提示並顯示原值，預設各key值為undefined</td>
+        <td>輸入key對應cell之值格式化函數物件，函數簽名為(value, key, row, params)，params恆為null(本元件無ag-grid之params)，回傳顯示字串，回傳null或undefined代表不格式化維持原值；作用於顯示、欄寬量測與filterall之比對(隱藏之欄於過濾時亦呼叫)，排序仍依原值；與cell-render slot可並用，slot props之value為原值、valueFormatted為格式化值；函數拋錯時於console提示並顯示原值，預設各key值為undefined</td>
     </tr><tr>
         <td><code>opt.rowClick</code></td>
         <td>function</td>
         <td><code>()=>{}</code></td>
         <td>No</td>
-        <td>輸入row click之觸發事件，傳入(key, row)，row為該列原物件，於cellClick之後觸發，預設為()=>{}</td>
+        <td>輸入row click之觸發事件，傳入(key, row)，row為該列原物件，於cellClick之後觸發，預設為()=>{}；函數拋錯時於console提示一次(每份opt每種回呼一次，不含錯誤文字)，不影響本元件與同一動作之其他回呼，其他各回呼同此</td>
     </tr><tr>
         <td><code>opt.rowDbClick</code></td>
         <td>function</td>
@@ -239,7 +239,7 @@
         <td>function</td>
         <td><code>()=>{}</code></td>
         <td>No</td>
-        <td>輸入row mouseleave之觸發事件，傳入(key, row)之深拷貝，預設為()=>{}</td>
+        <td>輸入row mouseleave之觸發事件，傳入(key, row)之深拷貝，row為移入當時之內容，預設為()=>{}；停留中重新給予opt、改變filterall或排序時亦觸發，由移入當時之opt之回呼接收，滑鼠再移動時重新觸發移入</td>
     </tr><tr>
         <td><code>opt.cellClick</code></td>
         <td>function</td>
@@ -263,7 +263,7 @@
         <td>function</td>
         <td><code>()=>{}</code></td>
         <td>No</td>
-        <td>輸入cell mouseleave之觸發事件，傳入(key, row)之深拷貝，預設為()=>{}</td>
+        <td>輸入cell mouseleave之觸發事件，傳入(key, row)之深拷貝，觸發時機與接收者同rowMouseLeave，於其之前觸發，預設為()=>{}</td>
     </tr><tr>
         <td><code>opt.autoFitColumn</code></td>
         <td>Boolean</td>
@@ -305,7 +305,7 @@
         <td>Boolean</td>
         <td><code>false</code></td>
         <td>No</td>
-        <td>輸入是否提示無效之輸入布林值，須恰為true才生效(非布林視為false)，預設false。false時opt各鍵(與height)之無效值靜默改用預設；true時另輸出一則警告，說明哪個鍵因無效已改用預設，格式為'[w-smptable-vue] invalid opt.<鍵>: must be <種類>, using default <預設>'(或結尾為', ignored'、', using the default'；per-key物件之鍵寫為<key>，height寫為opt.height)，只含固定詞彙，不含使用端給予之值；出口為opt.funLog(以(msg, { fn, reason, key })呼叫)，未給則console.warn；同一鍵每個行程(頁面)只警告一次(wsemi getOptReader)。opt本身非一般物件或不可讀時讀不到debug，不提示</td>
+        <td>輸入是否提示無效之輸入布林值，須恰為true才生效(非布林視為false)，預設false。false時opt各鍵(與height、filterall)之無效值靜默改用預設；true時另輸出一則警告，說明哪個鍵因無效已改用預設，格式為'[w-smptable-vue] invalid opt.<鍵>: must be <種類>, using default <預設>'(或結尾為', ignored'、', using the default'；per-key物件之鍵寫為<key>，height、filterall寫為opt.height、opt.filterall)，只含固定詞彙，不含使用端給予之值；出口為opt.funLog(以(msg, { fn, reason, key })呼叫)，未給則console.warn；同一鍵每個行程(頁面)只警告一次(wsemi getOptReader)。opt本身非一般物件或不可讀時讀不到debug，不提示</td>
     </tr><tr>
         <td><code>opt.logDetail</code></td>
         <td>Boolean</td>
@@ -326,10 +326,10 @@
         <td>表格高度，非負數字(或數字字串)之單位為px；字串為CSS之height值，須通過瀏覽器之CSS.supports('height', 值)，例如'300px'、'50vh'、'calc(100vh - 120px)'；其餘(例如'abc'、'-5px')用預設300並依opt.debug提示，預設300。百分比相對於元件之根元素(height為'100%'時，須宿主給元件定高，例如元件之style為'height:100%'且其父層定高)；'auto'、'fit-content'、元件根元素無定高時之'100%'等使容器高隨內容增高者，虛擬捲動失效(全部列皆繪製)，於版面計算後提示一次</td>
     </tr><tr>
         <td><code>filterall</code></td>
-        <td>String</td>
+        <td>String|Number</td>
         <td><code>''</code></td>
         <td>No</td>
-        <td>輸入對全表數據進行過濾之字串，同w-aggrid-vue：各列全部值(lodash之values，含keys以外之鍵)依序串接後，以wsemi之binstr判斷是否含filterall整串(區分大小寫，不以空白分割為多個關鍵字)，含者保留；''為不過濾；改變時捲回頂端，預設為''</td>
+        <td>輸入對全表數據進行過濾之字串，數字以其文字比對：各列於opt.keys各欄(含隱藏之欄)之顯示文字(有opt.kpCellFormat者為其結果，物件與陣列為其JSON)逐一判斷是否含filterall整串(區分大小寫，不以空白分割為多個關鍵字，不跨欄比對)，任一欄含者該列保留，opt.keys以外之鍵不比對；''、null、undefined為不過濾，其他型別亦不過濾並依opt.debug提示；比對時拋錯則維持全部列並於console提示一次；改變時捲回頂端，預設為''</td>
     </tr></tbody>
 </table>
 
@@ -391,13 +391,13 @@
         <td>Object</td>
         <td>-</td>
         <td><b>Yes</b></td>
-        <td>輸入資料設定物件，未給(null、undefined)時表格維持空白；有給予但非一般物件(原型為Object.prototype或null)時表格不更新；只讀其自有屬性(含各per-key物件)；各鍵給了而無效時改用預設，只在opt.debug為true時提示(見opt.debug)</td>
+        <td>輸入資料設定物件，未給(null、undefined)時表格為空白，由有效之設定改為未給時清空(欄、列與排序狀態皆清除)；有給予但非一般物件(原型為Object.prototype或null)時表格不更新(維持現況)；只讀其自有屬性(含各per-key物件)；各鍵給了而無效時改用預設，只在opt.debug為true時提示(見opt.debug)</td>
     </tr><tr>
         <td><code>opt.keys</code></td>
         <td>Array</td>
         <td>-</td>
         <td><b>Yes</b></td>
-        <td>輸入資料各欄位keys，須為非空陣列，否則表格不更新(opt.debug為true時提示)</td>
+        <td>輸入資料各欄位keys，須為非空陣列，各項須為字串(可為空字串)或數字，否則表格不更新(opt.debug為true時提示)</td>
     </tr><tr>
         <td><code>opt.rows</code></td>
         <td>Array</td>
@@ -421,13 +421,13 @@
         <td>Number</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入cell預設最大寬度數字(px)，須為有限數(可為數字字串)，預設為null</td>
+        <td>輸入cell預設最大寬度數字(px)，須為有限數(可為數字字串)，預設為null；autoFitColumn為true時此為放寬前之寬度，放寬後可超過</td>
     </tr><tr>
         <td><code>opt.kpHeadWidth</code></td>
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應cell之寬度物件(px)，值須為有限數(可為數字字串)，預設各key值為undefined；未給之欄依全部列之顯示文字(有kpCellFormat者用其結果)量測一次後固定(不同於w-aggrid-vue之預設200px)，給予之欄不量測(大量列時可免量測之成本)，欄位使用cell-render或head-render slot時建議給予</td>
+        <td>輸入key對應cell之寬度物件(px)，值須為有限數(可為數字字串)，預設各key值為undefined；未給之欄依全部列之顯示文字(有kpCellFormat者用其結果)量測一次後固定(不同於w-aggrid-vue之預設200px)，給予之欄不量測(大量列時可免量測之成本)，欄位使用cell-render或head-render slot時建議給予；autoFitColumn為true時此為放寬前之寬度，放寬後可超過</td>
     </tr><tr>
         <td><code>opt.kpCellExtraWidth</code></td>
         <td>Object</td>
@@ -457,19 +457,19 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應head之是否允許排序物件，值以真值判斷，預設各key值為defHeadSort</td>
+        <td>輸入key對應head之是否允許排序物件，值以真值判斷，null、undefined視為未給，預設各key值為defHeadSort；只決定能否點擊表頭排序，不可排序之欄仍可由sortInit作為排序依據</td>
     </tr><tr>
         <td><code>opt.defHeadSortMethod</code></td>
         <td>function|String</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入head預設之排序方式函數或字串，若需自行定義則給予函數(簽名同ag-grid之comparator: (valueA, valueB, nodeA, nodeB, isInverted)，nodeA與nodeB只有data屬性(該列物件)，isInverted為是否降冪，回傳負數代表A在前，降冪時元件將結果乘以-1)，若需使用內建的自動轉型判斷方式則給予'auto'字串，預設為null(同ag-grid-community 31.3.4之預設比較：null與undefined最前，其餘以>與<比較)；比較結果相同者維持原序</td>
+        <td>輸入head預設之排序方式函數或字串，若需自行定義則給予函數(簽名同ag-grid之comparator: (valueA, valueB, nodeA, nodeB, isInverted)，nodeA與nodeB只有data屬性(該列物件)，isInverted為是否降冪，回傳負數代表A在前，降冪時元件將結果乘以-1)，若需使用內建的自動轉型判斷方式則給予'auto'字串，預設為null(預設比較)；比較結果相同者維持原序，函數拋錯或其結果無法轉為數字者視為相同並於console提示一次(不含錯誤文字)。預設比較於全為數字或全為字串之欄同ag-grid-community 31.3.4(null與undefined最前，其餘以>與<比較)；同一欄混有不同型別者，升冪之次序為null與undefined、數字(含布林、Date，與可轉為數字之字串)、其餘字串(依字元碼)、無法比較者(NaN、Symbol、無法轉為原始值之物件)，結果與輸入次序無關</td>
     </tr><tr>
         <td><code>opt.kpHeadSortMethod</code></td>
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應head之排序方式函數或字串，同defHeadSortMethod，預設各key值為defHeadSortMethod</td>
+        <td>輸入key對應head之排序方式函數或字串，同defHeadSortMethod，預設各key值為defHeadSortMethod；null、undefined視為未給，值非函數且非非空字串者亦用defHeadSortMethod</td>
     </tr><tr>
         <td><code>opt.defHeadSortingOrder</code></td>
         <td>Array</td>
@@ -493,13 +493,13 @@
         <td>function</td>
         <td><code>()=>{}</code></td>
         <td>No</td>
-        <td>輸入點擊表頭改變排序之觸發事件，傳入{ key, order }，order為'asc'、'desc'或null(不排序)，預設為()=>{}(本元件新增之鍵)</td>
+        <td>輸入點擊表頭改變排序之觸發事件，傳入{ key, order }，order為'asc'、'desc'或null(不排序)，於顯示列重新排序之後觸發(有無法比較之值時亦觸發)，預設為()=>{}(本元件新增之鍵)；函數拋錯時同rowClick</td>
     </tr><tr>
         <td><code>opt.kpHeadHide</code></td>
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應head是否隱藏物件，值須為布林，預設各key值為false</td>
+        <td>輸入key對應head是否隱藏物件，值須為布林，預設各key值為false；隱藏之欄仍可由sortInit作為排序依據，亦仍參與filterall之比對</td>
     </tr><tr>
         <td><code>opt.kpRowStyle</code></td>
         <td>Object</td>
@@ -511,7 +511,7 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應col style之物件，可設定各key欄之函數(無引數)，回傳之style合併於該欄各儲存格，預設各key值為undefined；不宜改變高度與上下內距，以免列高不固定。欄寬量測時該欄之儲存格同樣帶此style(寫法與顯示時相同，由Vue處理)，故字級、字距、字重、字型、大小寫轉換等改變文字寬度之style計入欄寬(只改文字色、底色者與未給相同)；量測於每次套用opt時進行一次，函數回傳值於其後改變、網頁字型於其後載入完成，皆不重新量測(須重新給予opt)；內距、邊框、寬度等盒模型style不計入欄寬(須以kpCellExtraWidth補足)，transform、scale、rotate於量測時略過；函數拋錯或回傳非物件(字串、null、陣列等)時視為未給(拋錯於console提示一次，不含錯誤文字)</td>
+        <td>輸入key對應col style之物件，可設定各key欄之函數(無引數)，回傳之style合併於該欄各儲存格，預設各key值為undefined；不宜改變高度與上下內距，以免列高不固定。欄寬量測時該欄之儲存格同樣帶此style(寫法與顯示時相同，由Vue處理)，故字級、字距、字重、字型、大小寫轉換等改變文字寬度之style計入欄寬(只改文字色、底色者與未給相同)；量測於每次套用opt時進行一次，網頁字型於其後載入完成(document.fonts之loadingdone)時再量一次，函數回傳值於其後改變則不重新量測(須重新給予opt)；函數於每次重建各欄時供顯示用者每欄呼叫一次，未給kpHeadWidth之欄量測時另呼叫一次，與列數及捲動無關；內距、邊框、寬度等盒模型style不計入欄寬(須以kpCellExtraWidth補足)，transform、scale、rotate於量測時略過；函數拋錯或回傳非物件(字串、null、陣列等)時視為未給(拋錯於console提示一次，不含錯誤文字)</td>
     </tr><tr>
         <td><code>opt.defCellAlignH</code></td>
         <td>String</td>
@@ -529,13 +529,13 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應cell之值格式化函數物件，函數簽名為(value, key, row, params)，params恆為null(本元件無ag-grid之params)，回傳顯示字串，回傳null或undefined代表不格式化維持原值；作用於顯示與欄寬量測，排序與過濾仍依原值；與cell-render slot可並用，slot props之value為原值、valueFormatted為格式化值；函數拋錯時於console提示並顯示原值，預設各key值為undefined</td>
+        <td>輸入key對應cell之值格式化函數物件，函數簽名為(value, key, row, params)，params恆為null(本元件無ag-grid之params)，回傳顯示字串，回傳null或undefined代表不格式化維持原值；作用於顯示、欄寬量測與filterall之比對(隱藏之欄於過濾時亦呼叫)，排序仍依原值；與cell-render slot可並用，slot props之value為原值、valueFormatted為格式化值；函數拋錯時於console提示並顯示原值，預設各key值為undefined</td>
     </tr><tr>
         <td><code>opt.rowClick</code></td>
         <td>function</td>
         <td><code>()=>{}</code></td>
         <td>No</td>
-        <td>輸入row click之觸發事件，傳入(key, row)，row為該列原物件，於cellClick之後觸發，預設為()=>{}</td>
+        <td>輸入row click之觸發事件，傳入(key, row)，row為該列原物件，於cellClick之後觸發，預設為()=>{}；函數拋錯時於console提示一次(每份opt每種回呼一次，不含錯誤文字)，不影響本元件與同一動作之其他回呼，其他各回呼同此</td>
     </tr><tr>
         <td><code>opt.rowDbClick</code></td>
         <td>function</td>
@@ -553,7 +553,7 @@
         <td>function</td>
         <td><code>()=>{}</code></td>
         <td>No</td>
-        <td>輸入row mouseleave之觸發事件，傳入(key, row)之深拷貝，預設為()=>{}</td>
+        <td>輸入row mouseleave之觸發事件，傳入(key, row)之深拷貝，row為移入當時之內容，預設為()=>{}；停留中重新給予opt、改變filterall或排序時亦觸發，由移入當時之opt之回呼接收，滑鼠再移動時重新觸發移入</td>
     </tr><tr>
         <td><code>opt.cellClick</code></td>
         <td>function</td>
@@ -577,7 +577,7 @@
         <td>function</td>
         <td><code>()=>{}</code></td>
         <td>No</td>
-        <td>輸入cell mouseleave之觸發事件，傳入(key, row)之深拷貝，預設為()=>{}</td>
+        <td>輸入cell mouseleave之觸發事件，傳入(key, row)之深拷貝，觸發時機與接收者同rowMouseLeave，於其之前觸發，預設為()=>{}</td>
     </tr><tr>
         <td><code>opt.autoFitColumn</code></td>
         <td>Boolean</td>
@@ -619,7 +619,7 @@
         <td>Boolean</td>
         <td><code>false</code></td>
         <td>No</td>
-        <td>輸入是否提示無效之輸入布林值，須恰為true才生效(非布林視為false)，預設false。false時opt各鍵(與height)之無效值靜默改用預設；true時另輸出一則警告，說明哪個鍵因無效已改用預設，格式為'[w-smptable-vue] invalid opt.<鍵>: must be <種類>, using default <預設>'(或結尾為', ignored'、', using the default'；per-key物件之鍵寫為<key>，height寫為opt.height)，只含固定詞彙，不含使用端給予之值；出口為opt.funLog(以(msg, { fn, reason, key })呼叫)，未給則console.warn；同一鍵每個行程(頁面)只警告一次(wsemi getOptReader)。opt本身非一般物件或不可讀時讀不到debug，不提示</td>
+        <td>輸入是否提示無效之輸入布林值，須恰為true才生效(非布林視為false)，預設false。false時opt各鍵(與height、filterall)之無效值靜默改用預設；true時另輸出一則警告，說明哪個鍵因無效已改用預設，格式為'[w-smptable-vue] invalid opt.<鍵>: must be <種類>, using default <預設>'(或結尾為', ignored'、', using the default'；per-key物件之鍵寫為<key>，height、filterall寫為opt.height、opt.filterall)，只含固定詞彙，不含使用端給予之值；出口為opt.funLog(以(msg, { fn, reason, key })呼叫)，未給則console.warn；同一鍵每個行程(頁面)只警告一次(wsemi getOptReader)。opt本身非一般物件或不可讀時讀不到debug，不提示</td>
     </tr><tr>
         <td><code>opt.logDetail</code></td>
         <td>Boolean</td>
@@ -640,10 +640,10 @@
         <td>表格高度，非負數字(或數字字串)之單位為px；字串為CSS之height值，須通過瀏覽器之CSS.supports('height', 值)，例如'300px'、'50vh'、'calc(100vh - 120px)'；其餘(例如'abc'、'-5px')用預設300並依opt.debug提示，預設300。百分比相對於元件之根元素(height為'100%'時，須宿主給元件定高，例如元件之style為'height:100%'且其父層定高)；'auto'、'fit-content'、元件根元素無定高時之'100%'等使容器高隨內容增高者，虛擬捲動失效(全部列皆繪製)，於版面計算後提示一次</td>
     </tr><tr>
         <td><code>filterall</code></td>
-        <td>String</td>
+        <td>String|Number</td>
         <td><code>''</code></td>
         <td>No</td>
-        <td>輸入對全表數據進行過濾之字串，同w-aggrid-vue：各列全部值(lodash之values，含keys以外之鍵)依序串接後，以wsemi之binstr判斷是否含filterall整串(區分大小寫，不以空白分割為多個關鍵字)，含者保留；''為不過濾；改變時捲回頂端，預設為''</td>
+        <td>輸入對全表數據進行過濾之字串，數字以其文字比對：各列於opt.keys各欄(含隱藏之欄)之顯示文字(有opt.kpCellFormat者為其結果，物件與陣列為其JSON)逐一判斷是否含filterall整串(區分大小寫，不以空白分割為多個關鍵字，不跨欄比對)，任一欄含者該列保留，opt.keys以外之鍵不比對；''、null、undefined為不過濾，其他型別亦不過濾並依opt.debug提示；比對時拋錯則維持全部列並於console提示一次；改變時捲回頂端，預設為''</td>
     </tr></tbody>
 </table>
 
@@ -777,7 +777,7 @@
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Mon Dec 28 2026 13:40:19 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Wed Dec 30 2026 16:39:28 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>

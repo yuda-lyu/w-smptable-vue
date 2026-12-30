@@ -1,6 +1,6 @@
 //e2e: 空資料與過濾為空之提示文字, filterall 之過濾(真鍵盤輸入)
 //spec: 元件 JSDoc: 數據為空顯示 noRowsToShow; 數據列數大於 0 而 filterall 使顯示列數為 0 時顯示 noRowsToShowFiltered(showOverlayWhenFilteredEmpty 預設 true);
-//      localeText 優先於內建字典; filterall 同 w-aggrid-vue: 各列全部值串接後以 binstr 判斷是否含整串(區分大小寫, 不以空白分割); 改變時捲回頂端
+//      localeText 優先於內建字典; filterall 同 w-aggrid-vue: 逐欄比對 opt.keys 各欄(含隱藏欄)之顯示文字(有 kpCellFormat 者為其結果), 任一欄之文字含整串者保留, keys 以外之鍵不比對, 不因相鄰兩欄之文字相接而命中(區分大小寫, 不以空白分割); 改變時捲回頂端
 import assert from 'assert'
 import { createRequire } from 'module'
 import { LAUNCH_HOOK_TIMEOUT_MS } from './tools/e2eLib.mjs'
@@ -10,12 +10,12 @@ let require = createRequire(import.meta.url)
 let { genRows, KEYS } = require('./pages/hostData.js')
 
 
-//expectFiltered, 獨立算出之過濾結果: 各列全部值(依屬性序)串接(null、undefined 為空字串)後含整串者
+//expectFiltered, 獨立算出之過濾結果(未給 kpCellFormat): keys 任一欄之文字(null、undefined 為空字串)含整串者
 function expectFiltered(rows, s) {
     if (s === '') {
         return rows.map((r) => r.id)
     }
-    return rows.filter((r) => Object.keys(r).map((k) => (r[k] === null || r[k] === undefined ? '' : String(r[k]))).join('').indexOf(s) >= 0).map((r) => r.id)
+    return rows.filter((r) => KEYS.some((k) => (r[k] === null || r[k] === undefined ? '' : String(r[k])).indexOf(s) >= 0)).map((r) => r.id)
 }
 
 
@@ -70,7 +70,7 @@ describe('e2e-empty', function() {
         }
     })
 
-    it('EM2 filterall(真鍵盤): 整串比對、區分大小寫、跨欄位串接; 過濾為空顯示 localeText 之自訂文字; 清除後恢復並捲回頂端', async function() {
+    it('EM2 filterall(真鍵盤): 整串比對、區分大小寫、逐欄比對而不跨欄; 過濾為空顯示 localeText 之自訂文字; 清除後恢復並捲回頂端', async function() {
         let n = 2000
         let rows = genRows(n)
         let ctx = await openPage(pageUrl('table.html', `?n=${n}&p=locale`))
@@ -93,8 +93,9 @@ describe('e2e-empty', function() {
                     assert.strictEqual(await emptyInfo(page), null)
                 }
             }
-            //'5u0000' 為跨欄位(cnt 之末字與 name 之首)串接命中; 'n1 n2'、'U000' 為 0 筆(不分割、區分大小寫)
-            assert.ok(expectFiltered(rows, '5u0000').length > 0)
+            //'5u0000' 只存在於相鄰兩欄之文字相接處(cnt 之末字與 name 之首), 不命中; 'n1 n2'、'U000' 亦為 0 筆(不分割、區分大小寫)
+            assert.ok(rows.some((r) => `${r.cnt}${r.name}`.includes('5u0000')))
+            assert.strictEqual(expectFiltered(rows, '5u0000').length, 0)
             assert.strictEqual(expectFiltered(rows, 'n1 n2').length, 0)
             assert.strictEqual(expectFiltered(rows, 'U000').length, 0)
             await typeFilter(page, '')
@@ -148,9 +149,9 @@ describe('e2e-empty', function() {
         }
     })
 
-    it('EM5 keys 含 \'__proto__\': 列具該自有鍵者結果保有之(值保留)、不具者結果之該鍵為列之原型; 原型皆為 Object.prototype; 不含 keys 以外之鍵, 缺鍵為空字串; 結果為深拷貝', async function() {
+    it('EM5 keys 含 \'__proto__\': 列具該自有鍵者結果保有之(值保留)、不具者結果之該鍵為空字串; 原型皆為 Object.prototype; 不含 keys 以外之鍵, 缺鍵為空字串; 結果為深拷貝', async function() {
         //spec: getNowData、getDisplayData 之各列以 w-component-vue 之 pickRowsByKeys 提取, 鍵名為 '__proto__' 者以自有鍵寫入(README〈與 w-aggrid-vue 之差異〉); 值依序為字串、物件、null
-        //spec: 列不具自有 '__proto__' 鍵時, 依 lodash get 取得其原型而寫為自有鍵(README 同條; 改前無此鍵)
+        //spec: 列不具自有 '__proto__' 鍵時視為缺鍵, 其值為 ''(README 同條)
         //spec: 方法之列只含 keys, 取不到之值為 ''; 回傳深拷貝(規則帳本 R9; EM4 之宿主資料各列恰含全部 keys 且值皆為原始型別, 此三項由本案驗)
         //自有鍵與原型須於頁內判定(序列化回測試端時 '__proto__' 鍵之語意不保證)
         let ctx = await openPage(pageUrl('table.html', '?p=protokey'))
@@ -196,15 +197,126 @@ describe('e2e-empty', function() {
                 { keys: ['id', '__proto__', 'name'], own: true, val: '"v0"', protoIsObject: true, id: 'p0', name: 'n0' },
                 { keys: ['id', '__proto__', 'name'], own: true, val: '{"x":1}', protoIsObject: true, id: 'p1', name: 'n1' },
                 { keys: ['id', '__proto__', 'name'], own: true, val: 'null', protoIsObject: true, id: 'p2', name: '' },
-                { keys: ['id', '__proto__', 'name'], own: true, val: 'Object.prototype', protoIsObject: true, id: 'p3', name: 'n3' },
+                { keys: ['id', '__proto__', 'name'], own: true, val: '""', protoIsObject: true, id: 'p3', name: 'n3' },
             ]
             assert.deepStrictEqual(r.keys, ['id', '__proto__', 'name'])
             assert.deepStrictEqual(r.now, expect)
             assert.deepStrictEqual(r.disp, expect)
             assert.deepStrictEqual(r.afterEdit, { src: '{"x":1}', now: '{"x":1}', disp: '{"x":1}' })
-            //畫面: 表頭與儲存格之顯示(null 顯示為空字串; 不具自有鍵之列依 lodash get 取得原型, 顯示為 {})
+            //畫面: 表頭與儲存格之顯示(null 顯示為空字串; 不具自有鍵之列視為缺值, 同 getNowData, 顯示為空字串)
             assert.deepStrictEqual(r.heads, ['序號', 'PK', '名稱'])
-            assert.deepStrictEqual(r.cells, [['p0', 'v0', 'n0'], ['p1', '{"x":1}', 'n1'], ['p2', '', ''], ['p3', '{}', 'n3']])
+            assert.deepStrictEqual(r.cells, [['p0', 'v0', 'n0'], ['p1', '{"x":1}', 'n1'], ['p2', '', ''], ['p3', '', 'n3']])
+            assertNoErrors(ctx)
+        }
+        finally {
+            await ctx.close()
+        }
+    })
+
+    it('EM6 filterall 比對 opt.keys 各欄(含隱藏欄)之顯示文字: keys 以外之文字不命中; 隱藏欄命中; 有 kpCellFormat 者依其結果而非原值(回傳 null 者依原值); 物件依其顯示文字; 過濾中更換 keys、kpCellFormat 者重新比對', async function() {
+        //spec: 比對範圍與文字同 w-aggrid-vue: opt.keys 各欄(含隱藏欄)之顯示文字, 與畫面同一轉換; opt.keys 以外之鍵不比對
+        let ctx = await openPage(pageUrl('table.html', '?n=5'))
+        try {
+            let page = ctx.page
+            await page.evaluate(() => {
+                window.__args = {}
+                window.__mk = (extra) => Object.assign({
+                    keys: ['id', 'n', 'h', 'o'],
+                    kpHeadHide: { h: true },
+                    kpCellFormat: {
+                        n: function(v, key, row, params) {
+                            window.__args[[arguments.length, key, row.n === v, params].join()] = true
+                            return v === 3 ? null : 'No.' + ['one', 'two'][v - 1]
+                        },
+                    },
+                    rows: [
+                        { id: 'a', n: 1, h: 'hx', o: { k: 'obj' }, x: 'ext1' },
+                        { id: 'b', n: 2, h: 'hy', o: [7, 8], x: 'ext2' },
+                        { id: 'c', n: 3, h: 'hz', o: null, x: 'ext3' },
+                    ],
+                }, extra)
+                window.__vm.opt = window.__mk({})
+            })
+            await page.waitForFunction(() => document.querySelectorAll('#t .wst-scroller tbody tr td').length >= 9)
+            let ids = () => page.evaluate(() => window.__vm.$refs.t.getNowData().map((r) => r.id))
+            let shown = async () => (await visibleRows(page)).map((v) => v.cells[0])
+            let cases = [
+                ['ext1', []], //只存在於 keys 以外之鍵
+                ['hy', ['b']], //隱藏欄
+                ['No.', ['a', 'b']], ['No.two', ['b']], //格式化後之文字
+                ['1', []], ['2', []], //格式化前之原值(該欄之顯示文字不含之)
+                ['3', ['c']], //格式化函數回傳 null, 顯示原值
+                ['"k":"obj"', ['a']], ['[7,8]', ['b']], ['object', []], //物件之顯示文字為 JSON
+                ['null', []], //null 顯示為空字串
+            ]
+            for (let [s, exp] of cases) {
+                await typeFilter(page, s)
+                assert.deepStrictEqual(await ids(), exp, `filterall ${s}`)
+                assert.deepStrictEqual(await shown(), exp, `filterall ${s}: 畫面之列`)
+            }
+            //函數之引數: (value, key, row, null), 同顯示時
+            assert.deepStrictEqual(await page.evaluate(() => Object.keys(window.__args)), ['4,n,true,'])
+            //過濾中更換 opt: 依新的 keys 與 kpCellFormat 重新比對
+            await typeFilter(page, 'ext2')
+            assert.deepStrictEqual(await ids(), [])
+            let give = async (src) => {
+                await page.evaluate(async (s) => {
+                    window.__vm.opt = window.__mk((new Function('return ' + s))()) // eslint-disable-line no-new-func
+                    await window.__vm.$nextTick()
+                    await window.__vm.$nextTick()
+                }, src)
+                return ids()
+            }
+            assert.deepStrictEqual(await give('({ keys: ["id", "x"] })'), ['b'], 'x 列入 keys')
+            assert.deepStrictEqual(await give('({ kpCellFormat: { n: (v) => "ext" + v } })'), ['b'], '更換 kpCellFormat')
+            assert.deepStrictEqual(await give('({})'), [], '還原')
+            assertNoErrors(ctx)
+        }
+        finally {
+            await ctx.close()
+        }
+    })
+
+    it('EM7 隱藏欄之 kpCellFormat 於過濾時拋錯: 該欄依原值比對, 其他欄照常, 不中斷過濾; 每份 opt 提示一次並附欄位 key', async function() {
+        //spec: 函數拋錯時比對之文字同畫面(用原值)並提示一次(README kpCellFormat); 隱藏欄不顯示亦不量測欄寬, 故提示只能出自過濾
+        let ctx = await openPage(pageUrl('table.html', '?n=5'))
+        try {
+            let page = ctx.page
+            await page.evaluate(async () => {
+                window.__fl = []
+                window.__give = async () => {
+                    window.__vm.opt = {
+                        keys: ['id', 'h', 'n'],
+                        kpHeadHide: { h: true },
+                        kpCellFormat: {
+                            h: (v) => {
+                                if (v === 'hy') {
+                                    throw new Error('CANARY_fmt')
+                                }
+                                return 'F' + v
+                            },
+                            n: (v) => 'No.' + v,
+                        },
+                        rows: [{ id: 'a', h: 'hx', n: 1 }, { id: 'b', h: 'hy', n: 2 }, { id: 'c', h: 'hz', n: 3 }],
+                        funLog: (label, safe, detail) => window.__fl.push([label, safe.colKey, detail && detail.message]),
+                    }
+                    await window.__vm.$nextTick()
+                    await window.__vm.$nextTick()
+                }
+                await window.__give()
+            })
+            let ids = () => page.evaluate(() => window.__vm.$refs.t.getNowData().map((r) => r.id))
+            let logs = () => page.evaluate(() => window.__fl)
+            assert.deepStrictEqual(await logs(), [], '未過濾時不呼叫隱藏欄之函數')
+            let hint = ['[w-smptable-vue] opt.kpCellFormat function threw, the raw value is shown', 'h', 'CANARY_fmt']
+            for (let [s, exp] of [['hy', ['b']], ['Fhz', ['c']], ['Fhy', []], ['No.', ['a', 'b', 'c']], ['No.1', ['a']]]) {
+                await typeFilter(page, s)
+                assert.deepStrictEqual(await ids(), exp, `filterall ${s}`)
+                assert.deepStrictEqual(await logs(), [hint], `filterall ${s}: 提示一次`)
+            }
+            //另一份 opt: 再提示一次
+            await page.evaluate(() => window.__give())
+            assert.deepStrictEqual(await logs(), [hint, hint])
             assertNoErrors(ctx)
         }
         finally {

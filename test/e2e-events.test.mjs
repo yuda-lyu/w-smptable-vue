@@ -1,5 +1,5 @@
 //e2e: 儲存格與列之滑鼠事件(真滑鼠)
-//spec: 元件 JSDoc 與 w-aggrid-vue 2.1.84 同義: cellClick、rowClick 傳 (key, row), rowClick 於 cellClick 之後; dblclick 同; mouseenter/leave 傳 (key, row) 之深拷貝,
+//spec: 元件 JSDoc, 與 w-aggrid-vue 同義:cellClick、rowClick 傳 (key, row), rowClick 於 cellClick 之後; dblclick 同; mouseenter/leave 傳 (key, row) 之深拷貝,
 //      要觸發 enter 前先觸發 leave, 先 cell 後 row, row 之 key 為滑鼠最初移入之欄; 有 click 類回呼時列游標為 pointer
 import assert from 'assert'
 import { LAUNCH_HOOK_TIMEOUT_MS } from './tools/e2eLib.mjs'

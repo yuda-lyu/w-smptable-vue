@@ -1,6 +1,6 @@
 //viewCore 之單元測試: 儲存格文字、可視範圍、欄寬
-//期望值依 w-aggrid-vue 2.1.84 之 cvCellTextByParams 與本元件規格(README 之 API 一覽)逐條寫成
-//cvCellText、filterRowsByAll、pickRowsByKeys 由 w-component-vue 提供(其行為由該套件之測試擁有); 本檔只驗 getCellInfo 經其轉換(VC10)
+//期望值依 w-aggrid-vue 之 cvCellTextByParams 與本元件規格(README 之 API 一覽)逐條寫成
+//cvCellText、getRowValue、filterRowsByAll、pickRowsByKeys 由 w-component-vue 提供(其行為由該套件之測試擁有); 本檔只驗 getCellInfo 之取值與轉換經其函數(VC10、VC17)
 import assert from 'assert'
 import cvCellText from 'w-component-vue/src/js/cvCellText.mjs'
 import { HEAD_ICON_W, HEAD_ICON_GAP, CELL_PAD_X, CELL_SLACK, COL_W_FLOOR, getCellInfo, calcVisibleRange, calcColWidth, fitColWidths } from '../src/components/viewCore.mjs'
@@ -133,6 +133,56 @@ describe('unit-viewCore', function() {
         assert.deepStrictEqual(fitColWidths([], 400, true), [])
     })
 
+    it('VC15 fitColWidths 之欄寬含小數: 放寬者每欄不小於原寬、皆為整數、合計恰等於容器寬; 末欄無法吸收差額時維持原寬; 欄寬皆整數者為依比例捨去、餘數給末欄', function() {
+        //spec: autoFitColumn 只放寬不縮窄; 取整後小於原寬者取原寬之無條件進位, 差額由末欄吸收, 末欄小於原寬時不放寬
+        assert.deepStrictEqual(fitColWidths([100.6, 90.6, 120.6], 315, true), [101, 91, 123])
+        assert.deepStrictEqual(fitColWidths([10.1, 10.1, 10.1, 10.1], 41, true), [10.1, 10.1, 10.1, 10.1])
+        assert.deepStrictEqual(fitColWidths([10.5, 10], 21, true), [11, 10], '末欄恰等於原寬')
+        assert.deepStrictEqual(fitColWidths([10.5, 10.25], 21, true), [10.5, 10.25], '末欄小於原寬')
+        let seed = 11
+        let rand = () => {
+            seed = (seed * 1103515245 + 12345) % 2147483648
+            return seed / 2147483648
+        }
+        let sum = (vs) => vs.reduce((a, b) => a + b, 0)
+        let cnt = { fit: 0, keep: 0, int: 0 }
+        for (let t = 0; t < 3000; t++) {
+            let bInt = t % 3 === 0
+            let ws = Array.from({ length: 1 + Math.floor(rand() * 12) }, () => {
+                let w = 10 + rand() * 200
+                return bInt ? Math.floor(w) : Math.round(w * 100) / 100
+            })
+            let cw = Math.floor(sum(ws) + rand() * (t % 2 === 0 ? 8 : 400)) + 1
+            let r = fitColWidths(ws, cw, true)
+            assert.ok(r.every((w, i) => w >= ws[i]), `每欄不縮 ${JSON.stringify([ws, cw, r])}`)
+            if (sum(r) === cw && r.every((w) => Number.isInteger(w))) {
+                cnt.fit++
+            }
+            else {
+                assert.deepStrictEqual(r, ws, `未放寬者維持原寬 ${JSON.stringify([ws, cw, r])}`)
+                cnt.keep++
+            }
+            if (bInt) {
+                let e = ws.map((w) => Math.floor(w * (cw / sum(ws))))
+                e[e.length - 1] += cw - sum(e)
+                assert.deepStrictEqual(r, e, '欄寬皆整數')
+                cnt.int++
+            }
+        }
+        assert.ok(cnt.fit > 2000 && cnt.keep > 50 && cnt.int === 1000, JSON.stringify(cnt))
+    })
+
+    it('VC16 collapseSpace: 連續之空格、tab、換行摺為一個空格, 首尾者去除; 全形空格與不換行空格不動', function() {
+        //spec: 欄寬量測之文字依顯示(white-space: nowrap)之空白規則
+        let cases = [
+            ['', ''], [' ', ''], ['a b', 'a b'], ['a  b', 'a b'], ['a\nb', 'a b'], ['a\r\nb', 'a b'], ['a\tb', 'a b'], ['a \n\t b', 'a b'],
+            [' a ', 'a'], ['\n a\n', 'a'], ['  a  b  c  ', 'a b c'], ['a\u00A0\u00A0b', 'a\u00A0\u00A0b'], ['\u3000a\u3000', '\u3000a\u3000'],
+        ]
+        for (let [t, e] of cases) {
+            assert.strictEqual(viewCore.collapseSpace(t), e, JSON.stringify(t))
+        }
+    })
+
     it('VC9 calcColWidth: fixed、min、max 須為有限數或十進位數字字串(isenum, §7.1); Infinity、\'0x10\'、\'1e400\' 視為未給', function() {
         //spec: 計算用之數值以 isenum 判定(跨套件規格 §7.1); 非有限者不得使欄寬成為 Infinity 或 16
         let base = { headTextW: 10, cellTextW: 50, sortable: false }
@@ -162,6 +212,37 @@ describe('unit-viewCore', function() {
         assert.strictEqual(getCellInfo({ k: { a: 1 } }, 'k', null).text, '{"a":1}')
         assert.strictEqual(getCellInfo({ k: circ }, 'k', null).text, '')
         assert.strictEqual(getCellInfo({ k: null }, 'k', null).text, '')
+    })
+
+    it('VC17 getCellInfo 之原值: key 為 Object.prototype 之成員名而列無該自有欄位者視為缺值, 格式化函數收到 undefined; 自有者照取', function() {
+        //spec: 儲存格之取值同 getNowData、getDisplayData(皆經 w-component-vue 之 getRowValue): 內建成員名只認列之自有欄位, 不把內建成員當成資料
+        for (let k of ['constructor', 'toString', 'hasOwnProperty', '__proto__']) {
+            for (let row of [{ id: 1 }, JSON.parse('{"__proto_":1}'), [1, 2]]) {
+                assert.deepStrictEqual(getCellInfo(row, k, null), { value: undefined, valueFormatted: undefined, text: '' }, k)
+                let got = []
+                let r = getCellInfo(row, k, (...args) => {
+                    got.push(args)
+                    return null
+                })
+                assert.deepStrictEqual(r, { value: undefined, valueFormatted: null, text: '' }, `${k} 有格式化函數`)
+                assert.ok(got.length === 1 && got[0][0] === undefined && got[0][1] === k && got[0][2] === row, `${k} 函數之引數`)
+            }
+            //自有欄位(以 JSON.parse 建立, 使 '__proto__' 亦為自有鍵)
+            let own = JSON.parse(`{"${k}":"v1"}`)
+            assert.strictEqual(getCellInfo(own, k, null).text, 'v1', `${k} 自有`)
+            assert.strictEqual(getCellInfo(own, k, (v) => `f${v}`).text, 'fv1', `${k} 自有且格式化`)
+        }
+        //其餘繼承之值照取: 由類別定義之 getter
+        class Row {
+            get full() {
+                return 'g1'
+            }
+        }
+        assert.strictEqual(getCellInfo(new Row(), 'full', null).text, 'g1')
+        //列非物件: 缺值
+        for (let row of [null, undefined, 5]) {
+            assert.deepStrictEqual(getCellInfo(row, 'a', null), { value: undefined, valueFormatted: undefined, text: '' }, String(row))
+        }
     })
 
     it('VC11 getFontSig: 簽章只隨 FONT_SIG_PROPS 之 computed 值而變(每一項皆使簽章改變; 其他屬性不使之改變); 表為 kebab-case、不重複, 涵蓋本機 Chromium 實測會改變文字寬度之屬性', function() {

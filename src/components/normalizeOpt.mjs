@@ -1,6 +1,5 @@
 import isPlainObj from 'wsemi/src/isPlainObj.mjs'
 import isarr from 'wsemi/src/isarr.mjs'
-import isearr from 'wsemi/src/isearr.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isnum from 'wsemi/src/isnum.mjs'
@@ -8,6 +7,7 @@ import isenum from 'wsemi/src/isenum.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import isbol from 'wsemi/src/isbol.mjs'
 import cstr from 'wsemi/src/cstr.mjs'
+import setOwnKey from 'wsemi/src/setOwnKey.mjs'
 import getOptReader from 'wsemi/src/getOptReader.mjs'
 import { DEFAULT_SORTING_ORDER, isSortingOrder } from './sortCore.mjs'
 
@@ -42,12 +42,28 @@ let CALLBACK_KEYS = ['cellClick', 'rowClick', 'cellDbClick', 'rowDbClick', 'cell
 let CLICK_KEYS = ['cellClick', 'rowClick', 'cellDbClick', 'rowDbClick']
 let ALIGNS = ['left', 'center', 'right']
 let DESC_ALIGN = 'one of \'left\', \'center\', \'right\''
+let DESC_SORT_METHOD = 'a function or a non-empty string'
 let DESC_SORTING_ORDER = 'a non-empty array of \'asc\', \'desc\' or null'
 
 
-//setOwn, 以自有屬性寫入(鍵名為'__proto__'時亦為自有屬性, 不改原型)
-function setOwn(o, k, v) {
-    Object.defineProperty(o, k, { value: v, enumerable: true, writable: true, configurable: true })
+//isArray, 真正之陣列且wsemi亦認定為陣列者(以Symbol.toStringTag偽裝者兩判準之結果不同, 一律不收)
+function isArray(v) {
+    return Array.isArray(v) && isarr(v)
+}
+
+
+//toKeys, keys須為非空陣列且各項為字串(可為空字串)或數字, 回傳其淺拷貝, 不符或讀取拋錯時回傳null
+function toKeys(v) {
+    try {
+        if (!isArray(v) || v.length === 0) {
+            return null
+        }
+        let ks = Array.from(v)
+        return ks.every((k) => typeof k === 'string' || typeof k === 'number') ? ks : null
+    }
+    catch (err) {
+        return null
+    }
 }
 
 
@@ -62,27 +78,16 @@ function ownKeys(o) {
 }
 
 
-//ownNames, 一般物件之自有字串鍵(含不可列舉者)之集合, 供「有給該鍵(值可為null、undefined)」之判斷(列舉拋錯回空集合)
-function ownNames(o) {
-    try {
-        return new Set(Object.getOwnPropertyNames(o))
-    }
-    catch (err) {
-        return new Set()
-    }
-}
-
-
 function noop() {}
 
 
 /**
  * 正規化元件之opt，不改動opt；opt.debug恰為true時，無效之值經wsemi getOptReader之出口提示(opt.funLog或console.warn，同一鍵每個行程一次)，否則不輸出
  *
- * 同w-aggrid-vue 2.1.84之changeOpt: opt未給(null、undefined)時status為'none'；opt非一般物件(原型為Object.prototype或null)、keys非非空陣列、rows非陣列時status為'invalid'(表格不更新)；opt與各per-key物件只讀自有屬性(繼承之鍵視為未給，getOptReader)；其餘鍵未給取預設，給了而不符時改用預設(跨套件規格〈輸入參數之檢測機制〉K3)
+ * 依w-aggrid-vue之changeOpt: opt未給(null、undefined)時status為'none'；opt非一般物件(原型為Object.prototype或null)、keys非非空陣列、rows非陣列時status為'invalid'(表格不更新)；opt與各per-key物件只讀自有屬性(繼承之鍵視為未給，getOptReader)；其餘鍵未給取預設，給了而不符時改用預設(跨套件規格〈輸入參數之檢測機制〉K3)
  *
  * @param {*} opt 輸入元件之opt
- * @returns {Object} 回傳{ status, cfg, diagOpt, warn }，status為'none'、'invalid'、'ok'；cfg為正規化之設定(status為'ok'時，否則null)；diagOpt為診斷出口之設定快照{ logDetail, funLog }(取自同一次讀取)；warn為本次讀取之getOptReader之rd.warn(key, desc, defDesc)，供元件之其他輸入(height)沿用同一出口與去重
+ * @returns {Object} 回傳{ status, cfg, diagOpt, warn }，status為'none'、'invalid'、'ok'；cfg為正規化之設定(status為'ok'時，否則null)；diagOpt為診斷出口之設定快照{ logDetail, funLog }(取自同一次讀取)；warn為本次讀取之getOptReader之rd.warn(key, desc, defDesc)，供元件之其他輸入(height、filterall)沿用同一出口與去重
  */
 function normalizeOpt(opt) {
 
@@ -101,27 +106,26 @@ function normalizeOpt(opt) {
         return out('invalid', null)
     }
 
-    //keys
-    let vKeys = rd.read('keys')
-    if (rd.status('keys') !== 'given' || !isearr(vKeys)) {
-        rd.warn('keys', 'a non-empty array')
+    //keys, 各項為字串(可為空字串)或數字; 重複者照收
+    let keys = toKeys(rd.read('keys'))
+    if (keys === null) {
+        rd.warn('keys', 'a non-empty array of strings or numbers')
         return out('invalid', null)
     }
-    let keys = vKeys.slice()
-    let keyStrs = keys.map((k) => String(k))
+    let keyStrs = keys.map((k) => String(k)) //per-key物件之讀寫一律以字串鍵
 
     //rows
     let vRows = rd.read('rows')
-    if (rd.status('rows') !== 'given' || !isarr(vRows)) {
+    if (rd.status('rows') !== 'given' || !isArray(vRows)) {
         rd.warn('rows', 'an array')
         return out('invalid', null)
     }
     let rows = vRows
 
-    //readMap, per-key物件: 非一般物件時提示並視為未給; 回傳以getOptReader讀之讀取器(只用read、status, 不經其出口警告)與原物件
+    //readMap, per-key物件: 非一般物件時提示並視為未給; 回傳以getOptReader讀之讀取器(只用read、status, 不經其出口警告; 各鍵之值為undefined、null者視為未給, status為'absent')
     let readMap = (mapKey) => {
         let map = rd(mapKey, null, isPlainObj, 'an object', '{}')
-        return { map, mr: getOptReader(TAG, map, { keys: keyStrs }) }
+        return getOptReader(TAG, map, { keys: keyStrs })
     }
 
     let cfg = { keys, rows }
@@ -130,95 +134,95 @@ function normalizeOpt(opt) {
     cfg.autoFitColumn = rd('autoFitColumn', false, isbol, 'a boolean', 'false')
 
     //kpHead, 字串或數字者轉字串, 其餘用key
-    let mHead = readMap('kpHead').mr
+    let mHead = readMap('kpHead')
     cfg.kpHead = {}
-    keys.forEach((key, i) => {
-        let k = keyStrs[i]
+    for (let k of keyStrs) {
         let v = mHead.read(k)
         let ok = isstr(v) || isnum(v)
         if (!ok && mHead.status(k) !== 'absent') {
             rd.warn('kpHead[<key>]', 'a string or a number')
         }
-        setOwn(cfg.kpHead, key, ok ? cstr(v) : cstr(key))
-    })
+        setOwnKey(cfg.kpHead, k, ok ? cstr(v) : cstr(k))
+    }
 
     //defHeadMinWidth, defHeadMaxWidth, 有限數(可為數字字串, 輸入參數之檢測機制§7.1)
     cfg.defHeadMinWidth = rd.num('defHeadMinWidth', null, undefined, 'a valid number')
     cfg.defHeadMaxWidth = rd.num('defHeadMaxWidth', null, undefined, 'a valid number')
 
     //kpHeadWidth, 有限數(可為數字字串), 其餘不給(依內容量測)
-    let mWidth = readMap('kpHeadWidth').mr
+    let mWidth = readMap('kpHeadWidth')
     cfg.kpHeadWidth = {}
-    keys.forEach((key, i) => {
-        let k = keyStrs[i]
+    for (let k of keyStrs) {
         let v = mWidth.read(k)
         let ok = isenum(v)
         if (!ok && mWidth.status(k) !== 'absent') {
             rd.warn('kpHeadWidth[<key>]', 'a valid number')
         }
-        setOwn(cfg.kpHeadWidth, key, ok ? Number(v) : undefined)
-    })
+        setOwnKey(cfg.kpHeadWidth, k, ok ? Number(v) : undefined)
+    }
 
     //kpCellExtraWidth, 非負有限數(可為十進位數字字串), 無效取0(儲存格最大文字寬之額外寬度, 見viewCore)
-    let mExtraWidth = readMap('kpCellExtraWidth').mr
+    let mExtraWidth = readMap('kpCellExtraWidth')
     cfg.kpCellExtraWidth = {}
-    keys.forEach((key, i) => {
-        let k = keyStrs[i]
+    for (let k of keyStrs) {
         let v = mExtraWidth.read(k)
         let ok = isenum(v, { min: 0 })
         if (!ok && mExtraWidth.status(k) !== 'absent') {
             rd.warn('kpCellExtraWidth[<key>]', 'a non-negative number', '0')
         }
-        setOwn(cfg.kpCellExtraWidth, key, ok ? Number(v) : 0)
-    })
+        setOwnKey(cfg.kpCellExtraWidth, k, ok ? Number(v) : 0)
+    }
 
     //defHeadAlignH, kpHeadAlignH
     cfg.defHeadAlignH = rd.enum('defHeadAlignH', 'center', ALIGNS)
-    let mHeadAlign = readMap('kpHeadAlignH').mr
+    let mHeadAlign = readMap('kpHeadAlignH')
     cfg.kpHeadAlignH = {}
-    keys.forEach((key, i) => {
-        let k = keyStrs[i]
+    for (let k of keyStrs) {
         let v = mHeadAlign.read(k)
         let ok = ALIGNS.indexOf(v) >= 0
         if (!ok && mHeadAlign.status(k) !== 'absent') {
             rd.warn('kpHeadAlignH[<key>]', DESC_ALIGN, 'opt.defHeadAlignH')
         }
-        setOwn(cfg.kpHeadAlignH, key, ok ? v : cfg.defHeadAlignH)
-    })
+        setOwnKey(cfg.kpHeadAlignH, k, ok ? v : cfg.defHeadAlignH)
+    }
 
-    //defHeadSort, kpHeadSort, 各key之值同ag-grid以真值判斷; 有給該鍵(值可為null、undefined)即採用其值(同w-aggrid-vue之setobj)
+    //defHeadSort, kpHeadSort, 各key之值同ag-grid以真值判斷(故只有讀取拋錯者為無效), 未給(含null、undefined)或無效者用defHeadSort
     cfg.defHeadSort = rd('defHeadSort', true, isbol, 'a boolean', 'true')
-    let rSort = readMap('kpHeadSort')
-    let nSort = ownNames(rSort.map)
+    let mSort = readMap('kpHeadSort')
     cfg.kpHeadSort = {}
-    keys.forEach((key, i) => {
-        let k = keyStrs[i]
-        let v = nSort.has(k) ? rSort.mr.read(k) : cfg.defHeadSort
-        setOwn(cfg.kpHeadSort, key, !!v)
-    })
+    for (let k of keyStrs) {
+        let ok = mSort.status(k) === 'given'
+        if (!ok && mSort.status(k) !== 'absent') {
+            rd.warn('kpHeadSort[<key>]', 'a boolean', 'opt.defHeadSort')
+        }
+        setOwnKey(cfg.kpHeadSort, k, ok ? !!mSort.read(k) : cfg.defHeadSort)
+    }
 
-    //defHeadSortMethod, kpHeadSortMethod, 函數或字串('auto'為自動轉型, 其他字串為預設比較); 有給該鍵即採用其值
-    cfg.defHeadSortMethod = rd('defHeadSortMethod', null, (v) => isfun(v) || isestr(v), 'a function or a non-empty string', 'null')
-    let rSortMethod = readMap('kpHeadSortMethod')
-    let nSortMethod = ownNames(rSortMethod.map)
+    //defHeadSortMethod, kpHeadSortMethod, 函數或非空字串('auto'為自動轉型, 其他字串為預設比較), 未給或無效者用defHeadSortMethod
+    let isSortMethod = (v) => isfun(v) || isestr(v)
+    cfg.defHeadSortMethod = rd('defHeadSortMethod', null, isSortMethod, DESC_SORT_METHOD, 'null')
+    let mSortMethod = readMap('kpHeadSortMethod')
     cfg.kpHeadSortMethod = {}
-    keys.forEach((key, i) => {
-        let k = keyStrs[i]
-        setOwn(cfg.kpHeadSortMethod, key, nSortMethod.has(k) ? rSortMethod.mr.read(k) : cfg.defHeadSortMethod)
-    })
+    for (let k of keyStrs) {
+        let v = mSortMethod.read(k)
+        let ok = isSortMethod(v)
+        if (!ok && mSortMethod.status(k) !== 'absent') {
+            rd.warn('kpHeadSortMethod[<key>]', DESC_SORT_METHOD, 'opt.defHeadSortMethod')
+        }
+        setOwnKey(cfg.kpHeadSortMethod, k, ok ? v : cfg.defHeadSortMethod)
+    }
 
     //kpHeadHide
-    let mHide = readMap('kpHeadHide').mr
+    let mHide = readMap('kpHeadHide')
     cfg.kpHeadHide = {}
-    keys.forEach((key, i) => {
-        let k = keyStrs[i]
+    for (let k of keyStrs) {
         let v = mHide.read(k)
         let ok = isbol(v)
         if (!ok && mHide.status(k) !== 'absent') {
             rd.warn('kpHeadHide[<key>]', 'a boolean', 'false')
         }
-        setOwn(cfg.kpHeadHide, key, ok ? v : false)
-    })
+        setOwnKey(cfg.kpHeadHide, k, ok ? v : false)
+    }
 
     //kpRowStyle, 鍵為欄位key(不限於keys內), 值為函數者才採用
     cfg.kpRowStyle = []
@@ -238,12 +242,11 @@ function normalizeOpt(opt) {
     }
 
     //kpColStyle, kpCellFormat, 值為函數者才採用
-    let mColStyle = readMap('kpColStyle').mr
-    let mCellFormat = readMap('kpCellFormat').mr
+    let mColStyle = readMap('kpColStyle')
+    let mCellFormat = readMap('kpCellFormat')
     cfg.kpColStyle = {}
     cfg.kpCellFormat = {}
-    keys.forEach((key, i) => {
-        let k = keyStrs[i]
+    for (let k of keyStrs) {
         let fc = mColStyle.read(k)
         let ff = mCellFormat.read(k)
         if (!isfun(fc) && mColStyle.status(k) !== 'absent') {
@@ -252,23 +255,22 @@ function normalizeOpt(opt) {
         if (!isfun(ff) && mCellFormat.status(k) !== 'absent') {
             rd.warn('kpCellFormat[<key>]', 'a function')
         }
-        setOwn(cfg.kpColStyle, key, isfun(fc) ? fc : null)
-        setOwn(cfg.kpCellFormat, key, isfun(ff) ? ff : null)
-    })
+        setOwnKey(cfg.kpColStyle, k, isfun(fc) ? fc : null)
+        setOwnKey(cfg.kpCellFormat, k, isfun(ff) ? ff : null)
+    }
 
     //defCellAlignH, kpCellAlignH
     cfg.defCellAlignH = rd.enum('defCellAlignH', 'center', ALIGNS)
-    let mCellAlign = readMap('kpCellAlignH').mr
+    let mCellAlign = readMap('kpCellAlignH')
     cfg.kpCellAlignH = {}
-    keys.forEach((key, i) => {
-        let k = keyStrs[i]
+    for (let k of keyStrs) {
         let v = mCellAlign.read(k)
         let ok = ALIGNS.indexOf(v) >= 0
         if (!ok && mCellAlign.status(k) !== 'absent') {
             rd.warn('kpCellAlignH[<key>]', DESC_ALIGN, 'opt.defCellAlignH')
         }
-        setOwn(cfg.kpCellAlignH, key, ok ? v : cfg.defCellAlignH)
-    })
+        setOwnKey(cfg.kpCellAlignH, k, ok ? v : cfg.defCellAlignH)
+    }
 
     //callbacks, 函數才採用, 否則空函數; 有click類回呼時列游標為pointer
     cfg.tableClickEnable = false
@@ -292,7 +294,7 @@ function normalizeOpt(opt) {
         for (let k of ks) {
             let v = mr.read(k)
             if (isstr(v)) {
-                setOwn(cfg.localeText, k, v)
+                setOwnKey(cfg.localeText, k, v)
             }
             else if (mr.status(k) !== 'absent') {
                 rd.warn('localeText[<key>]', 'a string', 'text')
@@ -312,21 +314,16 @@ function normalizeOpt(opt) {
     //defHeadSortingOrder, kpHeadSortingOrder
     let dso = rd('defHeadSortingOrder', null, isSortingOrder, DESC_SORTING_ORDER, '[\'asc\', \'desc\', null]')
     cfg.defHeadSortingOrder = dso !== null ? dso.slice() : DEFAULT_SORTING_ORDER.slice()
-    let mSortingOrder = readMap('kpHeadSortingOrder').mr
+    let mSortingOrder = readMap('kpHeadSortingOrder')
     cfg.kpHeadSortingOrder = {}
-    keys.forEach((key, i) => {
-        let k = keyStrs[i]
+    for (let k of keyStrs) {
         let v = mSortingOrder.read(k)
-        if (isSortingOrder(v)) {
-            setOwn(cfg.kpHeadSortingOrder, key, v.slice())
+        let ok = isSortingOrder(v)
+        if (!ok && mSortingOrder.status(k) !== 'absent') {
+            rd.warn('kpHeadSortingOrder[<key>]', DESC_SORTING_ORDER, 'opt.defHeadSortingOrder')
         }
-        else {
-            if (mSortingOrder.status(k) !== 'absent') {
-                rd.warn('kpHeadSortingOrder[<key>]', DESC_SORTING_ORDER, 'opt.defHeadSortingOrder')
-            }
-            setOwn(cfg.kpHeadSortingOrder, key, cfg.defHeadSortingOrder.slice())
-        }
-    })
+        setOwnKey(cfg.kpHeadSortingOrder, k, (ok ? v : cfg.defHeadSortingOrder).slice())
+    }
 
     //sortInit, { key, order }, 只讀其自有屬性; key須在keys內, order須為'asc'或'desc'
     cfg.sortInit = null

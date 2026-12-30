@@ -6,6 +6,7 @@ import assert from 'assert'
 import { fileURLToPath, pathToFileURL } from 'url'
 import { launchBrowser, openCasePage, waitUntilExist } from './e2eLib.mjs'
 import { captureConsole } from './consoleCapture.mjs'
+import { getUmd } from './srcDist.mjs'
 
 
 //projRoot, 本模組位於 test/tools/, 上兩層為專案根; 相對路徑一律由此解析
@@ -16,9 +17,21 @@ export const testDir = path.join(projRoot, 'test')
 const VIEWPORT = { width: 1000, height: 800 }
 
 
-//pageUrl, 宿主頁(test/pages/)之網址; 宿主頁以相對路徑載入本地 dist 與 node_modules 之 vue
+//pageUrl, 宿主頁(test/pages/)之網址; 宿主頁以相對路徑載入 node_modules 之 vue 與 dist/w-smptable-vue.umd.js, 後者由 openPage 改以現行 src 之打包結果供應(見 srcDist.mjs)
 export function pageUrl(name, query = '') {
     return pathToFileURL(path.join(testDir, 'pages', name)).href + query
+}
+
+
+//routeUmd, 宿主頁對 dist/w-smptable-vue.umd.js 之請求改以受測之 umd(getUmd)回應; 回傳 { n }, n 為回應之次數
+async function routeUmd(page) {
+    let body = await getUmd()
+    let hit = { n: 0 }
+    await page.route(/^file:\/\/.*\/dist\/w-smptable-vue\.umd\.js$/, async (route) => {
+        hit.n++
+        await route.fulfill({ status: 200, contentType: 'application/javascript; charset=utf-8', body })
+    })
+    return hit
 }
 
 
@@ -49,7 +62,7 @@ export function useTmpDir(name) {
 //openPage, 每案例一個新瀏覽器與新頁面, 收集 console 與 pageerror, 開頁後等全部元件之 state 為 shown(sel 指定時只等該元件)
 //autoInstall: false, 受管瀏覽器之取得於各測試檔之 before 以 ensureBrowser 處理; 案例內不下載
 export async function openPage(url, opt = {}) {
-    let { viewport = VIEWPORT, sel = '.CompCssWSmptableVue', count = 1, deviceScaleFactor = 1, initScript = null } = opt
+    let { viewport = VIEWPORT, sel = '.CompCssWSmptableVue', count = 1, deviceScaleFactor = 1, initScript = null, route = null } = opt
     let browser = await launchBrowser({ autoInstall: false })
     let ctx = {
         browser,
@@ -69,7 +82,12 @@ export async function openPage(url, opt = {}) {
         if (initScript) {
             await page.addInitScript(initScript)
         }
-        await page.goto(url)
+        let hit = await routeUmd(page)
+        if (route) {
+            await route(page) //各案例自訂之本機檔攔截(例如延後送達之字型)
+        }
+        await page.goto(url, { waitUntil: route ? 'domcontentloaded' : 'load' })
+        assert.strictEqual(hit.n, 1, '宿主頁載入之 umd 須為受測者')
         await waitUntilExist(page, `${sel} 之 state 為 shown(${count} 個)`, ({ s, c }) => {
             let els = document.querySelectorAll(s)
             if (els.length < c) {
@@ -87,12 +105,9 @@ export async function openPage(url, opt = {}) {
 
 
 //ensureBrowser, 測試檔之 before 內取得受管瀏覽器(本機已有即直接返回; 缺檔才安裝一次), 時限由呼叫端以 LAUNCH_HOOK_TIMEOUT_MS 掛於 before
-//宿主頁載入 dist 之 umd(npm test 不含建置), 未建置時於此明示, 不讓各案例等到逾時
+//受測之 umd 亦於此自現行 src 打包(同一行程一次), 打包失敗時於此明示, 不讓各案例等到逾時
 export async function ensureBrowser() {
-    let dist = path.join(projRoot, 'dist', 'w-smptable-vue.umd.js')
-    if (!fs.existsSync(dist)) {
-        throw new Error('dist/w-smptable-vue.umd.js 不存在: 先執行 node toolg/gDistRollupComps.mjs 建置')
-    }
+    await getUmd()
     let b = await launchBrowser()
     await b.close()
 }

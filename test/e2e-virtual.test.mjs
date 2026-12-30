@@ -147,6 +147,14 @@ describe('e2e-virtual', function() {
             let page = ctx.page
             await wheelTo(page, 30000)
             assert.ok((await tableInfo(page)).scrollTop > 0)
+            //筆數相同之新資料: 內容高度不變(瀏覽器不會自行歸零), 仍捲回頂端
+            await page.evaluate(() => {
+                window.__vm.opt.rows = window.hostData.genRows(3000)
+            })
+            await page.waitForFunction(() => document.querySelector('#t .wst-scroller').scrollTop === 0, null, { timeout: 10000 })
+            assert.strictEqual((await visibleRows(page))[0].ri, 0)
+            await wheelTo(page, 30000)
+            assert.ok((await tableInfo(page)).scrollTop > 0)
             //宿主改變 opt.rows(使用端之資料更新)
             await page.evaluate(() => {
                 window.__vm.opt.rows = window.hostData.genRows(10)

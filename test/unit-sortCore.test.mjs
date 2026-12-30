@@ -1,4 +1,4 @@
-//sortCore 之單元測試: 排序須與 ag-grid-community 31.3.4(w-aggrid-vue 2.1.87 所用之版本)之行為相同
+//sortCore 之單元測試: 排序須與 ag-grid-community 31.3.4(w-aggrid-vue 2.1.109 所用之版本)之行為相同
 //oracle: ag-grid-community 之 _.defaultComparator、RowNodeSorter.prototype.doFullSort、SortController.prototype.getNextSortDirection(由 w-aggrid-vue 帶入, 版本 31.3.4)
 //'auto' 之比較函數由 w-component-vue 提供(src/js/autoComparator.mjs, 與 w-aggrid-vue 重複之函數統一於此), 本檔只驗其接線(SC4、SC5)
 import fs from 'fs'
@@ -70,16 +70,28 @@ describe('unit-sortCore', function() {
         assert.ok(VALUES.length * VALUES.length >= 300)
     })
 
-    it('SC2 預設比較之升冪、降冪與 ag-grid doFullSort 相同(含缺值、重複值之穩定)', function() {
-        //spec: 比較結果相同者維持原序; 降冪時比較結果乘以 -1
-        let rows = genRows()
-        for (let order of ['asc', 'desc']) {
-            let r = sortRows(rows, 'v', order, null).map((x) => x.id)
-            let e = agSort(rows, 'v', order, undefined).map((x) => x.id)
-            assert.deepStrictEqual(r, e, order)
+    it('SC2 單一型別(可含 null、undefined)之欄, 預設比較之升冪、降冪與 ag-grid doFullSort 相同(含重複值之穩定)', function() {
+        //spec: 全為數字或全為字串之欄同 ag-grid 之預設比較; 比較結果相同者維持原序; 降冪時比較結果乘以 -1
+        let cols = {
+            number: [3, null, -1, 10, 3, undefined, 2.5, 2, -0, 3, null, Infinity, 0, -1],
+            string: ['b', null, 'B', '10', 'a', undefined, 'aa', '9', '', 'b', null, '1', 'é', ' '],
+            boolean: [true, null, false, true, undefined, false],
+            bigint: [3n, null, 10n, 2n, 3n, undefined, 9007199254740993n, 9007199254740992n],
+            date: [3, null, 1, 2, 3].map((v) => (v === null ? null : new Date(v))),
+            toNumber: [3, null, 1, 2, 3].map((v) => (v === null ? null : { toNumber: () => v })),
+            array: [[3], null, [10], [2], ['a'], [3]],
+            object: [{}, null, { toString: () => 'z' }, { toString: () => 'a' }],
         }
-        //正向證據: 確有改變順序(非原序)
-        assert.notDeepStrictEqual(sortRows(rows, 'v', 'asc', null).map((x) => x.id), rows.map((x) => x.id))
+        for (let k of Object.keys(cols)) {
+            let rows = cols[k].map((v, i) => ({ id: `r${i}`, v }))
+            for (let order of ['asc', 'desc']) {
+                let r = sortRows(rows, 'v', order, null).map((x) => x.id)
+                let e = agSort(rows, 'v', order, undefined).map((x) => x.id)
+                assert.deepStrictEqual(r, e, `${k} ${order}`)
+                //正向證據: 確有改變順序(非原序)
+                assert.notDeepStrictEqual(r, rows.map((x) => x.id), `${k} ${order}`)
+            }
+        }
     })
 
     it('SC3 自訂比較函數: 引數、NaN、非數字回傳、降冪皆與 ag-grid 相同', function() {
@@ -204,6 +216,120 @@ describe('unit-sortCore', function() {
         let rows = [{ id: 'a', p: { q: 3 } }, { id: 'b', p: { q: 1 } }, { id: 'c', p: { q: 2 } }]
         assert.deepStrictEqual(sortRows(rows, 'p.q', 'asc', null).map((x) => x.id), ['b', 'c', 'a'])
         assert.deepStrictEqual(sortRows(rows, 'p.q', 'asc', null).map((x) => x.id), agSort(rows, 'p.q', 'asc', undefined).map((x) => x.id))
+    })
+
+    it('SC11 toNumber 只在為函數時呼叫: 自有而非函數者視為一般值, 不拋錯', function() {
+        //spec: 具 toNumber 函數者先轉數字, toNumber 非函數者視為一般值
+        assert.strictEqual(defaultComparator({ toNumber: 5, toString: () => 'b' }, { toNumber: 'x', toString: () => 'a' }), 1)
+        assert.strictEqual(defaultComparator({ toNumber: () => 2 }, { toNumber: () => 10 }), -1)
+        let errs = []
+        let rows = ['c', 'a', 'b'].map((s) => ({ id: s, v: { toNumber: 1, toString: () => s } }))
+        assert.deepStrictEqual(sortRows(rows, 'v', 'asc', null, (e) => errs.push(e)).map((x) => x.id), ['a', 'b', 'c'])
+        assert.deepStrictEqual(errs, [])
+    })
+
+    it('SC12 預設比較遇混合型別: 依類別(缺值、數字、字串、無法比較者)與值之次序, 結果與輸入次序無關, 同值依原序', function() {
+        //spec: 升冪之次序為 null 與 undefined、數字(含可轉為數字者; 欄內有數字時含可轉為數字之字串)、字串(依字元碼)、無法比較者(NaN、Symbol、無法轉為原始值之物件)
+        //classes, 各類由獨立給定之次序排列, 同一格內者視為同值
+        let bare = Object.create(null)
+        let classes = [
+            [null, undefined],
+            [-5, '-5'],
+            ['', 0, false, null].slice(0, 3),
+            [true, 1, 1n, '1', ' 1 '],
+            [2, { toNumber: () => 2 }, [2]],
+            ['9', 9, new Date(9)],
+            [10, '10', 10n, '1e1'],
+            [9007199254740992n, 9007199254740992],
+            [9007199254740993n],
+            [Infinity, 'Infinity'],
+            ['10x'],
+            ['9x'],
+            ['A', { toString: () => 'A' }],
+            ['a', ['a']],
+            ['b'],
+            [NaN, Symbol('s'), bare, new Date(NaN), { toNumber: () => NaN }, { [Symbol.toPrimitive]: () => ({}) }, { valueOf: () => ({}), toString: () => ({}) }],
+        ]
+        let items = []
+        classes.forEach((vs, rank) => vs.forEach((v) => items.push({ rank, v })))
+        let seed = 7
+        let rand = () => {
+            seed = (seed * 1103515245 + 12345) % 2147483648
+            return seed / 2147483648
+        }
+        for (let t = 0; t < 200; t++) {
+            //隨機次序(Fisher-Yates), 並附輸入之序號
+            let rows = items.slice()
+            for (let i = rows.length - 1; i > 0; i--) {
+                let j = Math.floor(rand() * (i + 1))
+                let s = rows[i]
+                rows[i] = rows[j]
+                rows[j] = s
+            }
+            rows = rows.map((r, i) => ({ ...r, i }))
+            let asc = rows.slice().sort((a, b) => a.rank - b.rank || a.i - b.i).map((r) => r.i)
+            let desc = rows.slice().sort((a, b) => b.rank - a.rank || a.i - b.i).map((r) => r.i)
+            assert.deepStrictEqual(sortRows(rows, 'v', 'asc', null).map((r) => r.i), asc, `asc ${t}`)
+            assert.deepStrictEqual(sortRows(rows, 'v', 'desc', null).map((r) => r.i), desc, `desc ${t}`)
+        }
+        //欄內無數字時, 數字字串依字元碼(同 ag-grid)
+        let strs = ['10', 'x', '9', null].map((v, i) => ({ i, v }))
+        assert.deepStrictEqual(sortRows(strs, 'v', 'asc', null).map((r) => r.i), [3, 0, 2, 1])
+    })
+
+    it('SC13 無法比較者以 onError 回報, 每次排序至多 1 次: 預設比較之 Symbol 與無原型物件、自訂比較回傳 Symbol; NaN 不回報; 自訂比較可回傳 BigInt', function() {
+        //spec: 比較結果轉為數字(可為 BigInt), 無法轉為數字時視為相同; 預設比較遇無法比較之值視為相等依原序、提示一次
+        let run = (vs, order, method) => {
+            let errs = []
+            let ids = sortRows(vs.map((v, i) => ({ i, v })), 'v', order, method, (e) => errs.push(e)).map((r) => r.i)
+            return [ids, errs.length, errs.every((e) => e instanceof TypeError)]
+        }
+        let vs = [3, Symbol('a'), 1, Object.create(null), Symbol('b')]
+        assert.deepStrictEqual(run(vs, 'asc', null), [[2, 0, 1, 3, 4], 1, true])
+        assert.deepStrictEqual(run(vs, 'desc', null), [[1, 3, 4, 0, 2], 1, true])
+        assert.deepStrictEqual(run([NaN, 2, NaN, 1], 'asc', null), [[3, 1, 0, 2], 0, true])
+        assert.deepStrictEqual(run([3, 1, 2], 'asc', () => Symbol('r')), [[0, 1, 2], 1, true])
+        assert.deepStrictEqual(run([3, 1, 2], 'desc', () => Symbol('r')), [[0, 1, 2], 1, true])
+        assert.deepStrictEqual(run([3n, 10n, 2n, 3n], 'asc', (a, b) => a - b), [[2, 0, 3, 1], 0, true])
+        assert.deepStrictEqual(run([3n, 10n, 2n, 3n], 'desc', (a, b) => a - b), [[1, 0, 3, 2], 0, true])
+        //各種無法轉為原始值者單獨出現時皆回報, 排於數字之後
+        let objs = {
+            '無原型物件': Object.create(null),
+            'Symbol.toPrimitive 回傳物件': { [Symbol.toPrimitive]: () => new Number(0) }, // eslint-disable-line no-new-wrappers
+            'valueOf 與 toString 皆回傳物件': { valueOf: () => ({}), toString: () => ({}) },
+        }
+        for (let k of Object.keys(objs)) {
+            let errs = []
+            let rows = [objs[k], 1].map((v, i) => ({ i, v }))
+            assert.deepStrictEqual(sortRows(rows, 'v', 'asc', null, (e) => errs.push(e.message)).map((r) => r.i), [1, 0], k)
+            assert.deepStrictEqual(errs, ['can not convert to a primitive value'], k)
+        }
+        //未給 onError 時亦不拋錯
+        assert.deepStrictEqual(sortRows(vs.map((v, i) => ({ i, v })), 'v', 'asc', null).map((r) => r.i), [2, 0, 1, 3, 4])
+    })
+
+    it('SC14 以 Symbol.toStringTag 偽裝為陣列之物件: isSortingOrder 為 false、sortRows 回 []、getNextOrder 用預設循環, 皆不拋錯', function() {
+        let fake = { [Symbol.toStringTag]: 'Array', length: 1, 0: 'desc' }
+        assert.strictEqual(isSortingOrder(fake), false)
+        assert.deepStrictEqual(sortRows(fake, 'v', 'asc', null), [])
+        assert.strictEqual(getNextOrder(undefined, fake), 'asc')
+    })
+
+    it('SC15 排序之取值: key 為 Object.prototype 之成員名而列無該自有欄位者視為缺值(排最前), 比較函數收到 undefined; 自有者依其值', function() {
+        //spec: 排序之取值同儲存格與 getNowData(w-component-vue 之 getRowValue): 內建成員名只認列之自有欄位
+        for (let k of ['constructor', 'toString', '__proto__']) {
+            let rows = [JSON.parse(`{"id":0,"${k}":"b"}`), { id: 1 }, JSON.parse(`{"id":2,"${k}":"a"}`), { id: 3 }]
+            let ids = (order, method) => sortRows(rows, k, order, method).map((r) => r.id)
+            assert.deepStrictEqual(ids('asc', null), [1, 3, 2, 0], `${k} 預設比較 asc`)
+            assert.deepStrictEqual(ids('desc', null), [0, 2, 1, 3], `${k} 預設比較 desc`)
+            let got = new Set()
+            sortRows(rows, k, 'asc', (a, b) => {
+                got.add(a)
+                got.add(b)
+                return 0
+            })
+            assert.deepStrictEqual(Array.from(got).map((v) => String(v)).sort(), ['a', 'b', 'undefined'], `${k} 比較函數之引數`)
+        }
     })
 
 })
