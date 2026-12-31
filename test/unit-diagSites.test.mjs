@@ -150,6 +150,9 @@ describe('unit-diagSites', function() {
         let readers = findCalls(pn, 'getOptReader')
         assert.strictEqual(readers.length, 5)
         assert.deepStrictEqual(readers.map((c) => srcOf(c.arguments[0])), ['TAG', 'TAG', 'TAG', 'TAG', 'TAG'])
+        //第 3 引數: opt 本身給 names(元件 prop 於訊息中之名稱), 其餘 4 處為內層物件(nested 為 true, 不把欄位 key 為 debug、funLog 者當成診斷選項)
+        let ropt = readers.map((c) => c.arguments[2].properties.map((p) => `${p.key.name}:${p.key.name === 'nested' ? srcOf(p.value) : ''}`).join())
+        assert.deepStrictEqual(ropt, ['keys:,names:', 'keys:,nested:true', 'keys:,nested:true', 'keys:,nested:true', 'keys:,nested:true'])
         assert.strictEqual(constsOf(pn).TAG, 'w-smptable-vue')
     })
 
@@ -208,7 +211,7 @@ describe('unit-diagSites', function() {
         let tpls = logs.filter((c) => c.arguments[0].type === 'TemplateLiteral')
         for (let c of logs.filter((c) => !tpls.includes(c))) {
             let a = c.arguments[0]
-            assert.ok(a.type === 'Literal' && /^\[w-smptable-vue\] ((opt\.[A-Za-z]+ function|head-tooltip slot) threw|filterall can not be compared with the rows|some values of the column can not be compared), .+$/.test(a.value), `logErrOnce 行 ${c.loc.start.line}`)
+            assert.ok(a.type === 'Literal' && /^\[w-smptable-vue\] ((opt\.[A-Za-z]+ function|head-tooltip slot) threw|reading the column named in colKey threw when filtering|some values of the column can not be compared), .+$/.test(a.value), `logErrOnce 行 ${c.loc.start.line}`)
             labels.push(a.value)
         }
         //事件回呼: 唯一之樣板字串在 callFun, 其 name 於各呼叫處為字面字串, 或 enterHover、leaveHover 之 kind(只以 'cell'、'row' 呼叫)加固定字尾

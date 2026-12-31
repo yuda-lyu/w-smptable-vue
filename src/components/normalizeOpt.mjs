@@ -38,6 +38,11 @@ let OPT_KEYS = [
     'logDetail', 'funLog',
 ]
 
+/**
+ * 沿用本次讀取之提示出口而不在opt內之元件prop, 於訊息中之名稱(getOptReader之names, 未列者為'opt.<鍵>')
+ */
+let PROP_NAMES = { height: 'height', filterall: 'filterall' }
+
 let CALLBACK_KEYS = ['cellClick', 'rowClick', 'cellDbClick', 'rowDbClick', 'cellMouseEnter', 'cellMouseLeave', 'rowMouseEnter', 'rowMouseLeave']
 let CLICK_KEYS = ['cellClick', 'rowClick', 'cellDbClick', 'rowDbClick']
 let ALIGNS = ['left', 'center', 'right']
@@ -92,7 +97,7 @@ function noop() {}
 function normalizeOpt(opt) {
 
     //rd, 每鍵只讀一次, 只讀自有屬性(V4、V11), 讀取拋錯與非預期之輸入視為未給
-    let rd = getOptReader(TAG, opt, { keys: OPT_KEYS })
+    let rd = getOptReader(TAG, opt, { keys: OPT_KEYS, names: PROP_NAMES })
     let diagOpt = { logDetail: rd.read('logDetail'), funLog: rd.read('funLog') }
     let out = (status, cfg) => {
         return { status, cfg, diagOpt, warn: rd.warn }
@@ -122,10 +127,11 @@ function normalizeOpt(opt) {
     }
     let rows = vRows
 
-    //readMap, per-key物件: 非一般物件時提示並視為未給; 回傳以getOptReader讀之讀取器(只用read、status, 不經其出口警告; 各鍵之值為undefined、null者視為未給, status為'absent')
+    //readMap, per-key物件: 非一般物件時提示並視為未給; 回傳以getOptReader讀之讀取器(只用read、status; 各鍵之值為undefined、null者視為未給, status為'absent')
+    //per-key物件之鍵為欄位key等資料, 非診斷選項, 故各讀取器皆給nested: 欄位key為'debug'、'funLog'者同其他欄位
     let readMap = (mapKey) => {
         let map = rd(mapKey, null, isPlainObj, 'an object', '{}')
-        return getOptReader(TAG, map, { keys: keyStrs })
+        return getOptReader(TAG, map, { keys: keyStrs, nested: true })
     }
 
     let cfg = { keys, rows }
@@ -229,7 +235,7 @@ function normalizeOpt(opt) {
     let mapRowStyle = rd('kpRowStyle', null, isPlainObj, 'an object', '{}')
     if (mapRowStyle !== null) {
         let ks = ownKeys(mapRowStyle)
-        let mr = getOptReader(TAG, mapRowStyle, { keys: ks })
+        let mr = getOptReader(TAG, mapRowStyle, { keys: ks, nested: true })
         for (let k of ks) {
             let f = mr.read(k)
             if (isfun(f)) {
@@ -290,7 +296,7 @@ function normalizeOpt(opt) {
     let mapLocale = rd('localeText', null, isPlainObj, 'an object of strings', '{}')
     if (mapLocale !== null) {
         let ks = ownKeys(mapLocale)
-        let mr = getOptReader(TAG, mapLocale, { keys: ks })
+        let mr = getOptReader(TAG, mapLocale, { keys: ks, nested: true })
         for (let k of ks) {
             let v = mr.read(k)
             if (isstr(v)) {
@@ -325,17 +331,21 @@ function normalizeOpt(opt) {
         setOwnKey(cfg.kpHeadSortingOrder, k, (ok ? v : cfg.defHeadSortingOrder).slice())
     }
 
-    //sortInit, { key, order }, 只讀其自有屬性; key須在keys內, order須為'asc'或'desc'
+    //sortInit, { key, order }, 只讀其自有屬性; key須在keys內(依文字比對, 同各per-key物件, 故數字與其文字視為同一欄; 結果取keys內之值, 型別與文字皆同者優先), order須為'asc'或'desc'
     cfg.sortInit = null
     rd('sortInit', null, (v) => {
-        let r = getOptReader(TAG, v, { keys: ['key', 'order'] })
+        let r = getOptReader(TAG, v, { keys: ['key', 'order'], nested: true })
         if (r.opt !== 'object') {
             return false
         }
         let key = r.read('key')
         let order = r.read('order')
-        if (keys.indexOf(key) >= 0 && (order === 'asc' || order === 'desc')) {
-            cfg.sortInit = { key, order }
+        let ind = keys.indexOf(key)
+        if (ind < 0 && (typeof key === 'string' || typeof key === 'number')) {
+            ind = keyStrs.indexOf(String(key))
+        }
+        if (ind >= 0 && (order === 'asc' || order === 'desc')) {
+            cfg.sortInit = { key: keys[ind], order }
             return true
         }
         return false

@@ -131,7 +131,7 @@ describe('e2e-recalc', function() {
             }
             //屬性之型別宣告為字串與數字: 其他型別者 Vue(開發版)亦提示
             assert.ok((await ctx.cap.items()).some((m) => String(m.args[0]).includes('Invalid prop: type check failed for prop "filterall". Expected String, Number')))
-            assert.deepEqual(await ctx.labels(), [`${PREFIX} invalid opt.filterall: must be a string or a number, using default ''`])
+            assert.deepEqual(await ctx.labels(), [`${PREFIX} invalid filterall: must be a string or a number, using default ''`])
             assert.deepEqual(ctx.pageErrors, [])
         }
         finally {
@@ -155,24 +155,25 @@ describe('e2e-recalc', function() {
         }
     })
 
-    it('RC3 filterall 比對時列之欄位(keys 內, 此為隱藏欄)讀取拋錯: 維持未過濾之全部列(不漏列), 每份 opt 提示一次, 排序與其後之資料更換照常', async function() {
+    it('RC3 filterall 比對時列之欄位(keys 內, 此為隱藏欄)讀取拋錯: 該列之該欄視為空文字, 其餘欄(在該欄之前與之後者)與其他列照常比對; 每份 opt 提示一次並附欄位 key, 排序與其後之資料更換照常', async function() {
+        //spec: README〈排序與過濾〉: 讀取某列之某欄即拋錯者, 該欄視為空文字, 其餘欄照常比對, 於 console 提示一次並附該欄之 key
         let ctx = await open()
         try {
             let page = ctx.page
             let r = await page.evaluate(async () => {
                 let mk = () => {
-                    let rows = [3, 1, 2].map((v) => ({ id: v, name: 'n' + v }))
+                    let rows = [3, 1, 2].map((v) => ({ id: v, name: 'n' + v, zz: 'z' + v, tail: 't' + v }))
                     let get = () => {
                         throw new Error('CANARY_get')
                     }
                     Object.defineProperty(rows[1], 'zz', { enumerable: true, get })
-                    return { keys: ['id', 'name', 'zz'], kpHeadHide: { zz: true }, rows: Object.freeze(rows.map(Object.freeze)) }
+                    return { keys: ['id', 'name', 'zz', 'tail'], kpHeadHide: { zz: true }, rows: Object.freeze(rows.map(Object.freeze)) }
                 }
                 await window.__setOpt(mk())
                 let t = window.__vm.$refs.t
                 let text = () => Array.from(document.querySelectorAll('#t .wst-row')).map((tr) => tr.innerText.trim().split(/\s+/)[1])
                 let out = []
-                for (let f of ['n2', 'n3']) {
+                for (let f of ['n1', 't1', 'z1', 'z', 'n']) {
                     window.__vm.filterall = f
                     await window.__settle()
                     out.push(text())
@@ -184,8 +185,11 @@ describe('e2e-recalc', function() {
                 out.push(text(), t.sortOrder)
                 return out
             })
-            assert.deepEqual(r, [['n3', 'n1', 'n2'], ['n3', 'n1', 'n2'], ['n1', 'n2', 'n3'], ['n3x'], 'asc'])
-            assert.deepEqual(await ctx.labels(), [`${PREFIX} filterall can not be compared with the rows, all rows are kept`])
+            //n1、t1: 讀取拋錯之列仍依其前後之欄命中, 不命中之列不留下; z1: 該欄視為空文字而不命中; z: 只有他列命中; n: 全部
+            assert.deepEqual(r, [['n1'], ['n1'], [], ['n3', 'n2'], ['n3', 'n1', 'n2'], ['n1', 'n2', 'n3'], ['n8', 'n3x'], 'asc'])
+            assert.deepEqual(await ctx.labels(), [`${PREFIX} reading the column named in colKey threw when filtering, it is treated as empty`])
+            let own = (await ctx.cap.items()).filter((m) => String(m.args[0]).startsWith(PREFIX))
+            assert.deepEqual(own.map((m) => m.args[1]), [{ colKey: 'zz', errType: 'Error' }], '附欄位 key 與錯誤之類別')
             assert.ok(!JSON.stringify(await ctx.cap.items()).includes('CANARY'))
             assertNoErrors(ctx)
         }
@@ -697,7 +701,7 @@ describe('e2e-recalc', function() {
         }
     })
 
-    it('RC13 給予 opt.funLog 時, 排序、過濾、事件回呼之提示各附欄位 key(排序者)與原錯誤', async function() {
+    it('RC13 給予 opt.funLog 時, 排序、過濾、事件回呼之提示各附欄位 key(排序、過濾者)與原錯誤', async function() {
         let ctx = await open()
         try {
             let logs = await ctx.page.evaluate(async () => {
@@ -728,10 +732,10 @@ describe('e2e-recalc', function() {
             assert.deepEqual(ls.slice(1).map((l) => l[0]), [
                 'opt.sortChange function threw, the error is ignored',
                 'opt.kpHeadSortMethod function threw, the rows are treated as equal',
-                'filterall can not be compared with the rows, all rows are kept',
+                'reading the column named in colKey threw when filtering, it is treated as empty',
             ])
             assert.equal(ls[0][0], 'some values of the column can not be compared, they are treated as equal')
-            assert.deepEqual(ls.map((l) => l[1]), ['v', undefined, 'v', undefined])
+            assert.deepEqual(ls.map((l) => l[1]), ['v', undefined, 'v', 'zz'])
             assert.ok(/symbol/i.test(ls[0][2]), ls[0][2])
             assert.deepEqual(ls.slice(1).map((l) => l[2]), ['e-cb', 'e-method', 'e-get'])
             assertNoErrors(ctx)

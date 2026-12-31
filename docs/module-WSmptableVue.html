@@ -29,7 +29,7 @@
 <nav >
     
     
-    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-WSmptableVue.html">WSmptableVue</a></li></ul><h3>Global</h3><ul><li><a href="global.html#CELL_PAD_X">CELL_PAD_X</a></li><li><a href="global.html#COL_W_FLOOR">COL_W_FLOOR</a></li><li><a href="global.html#DEFAULT_SORTING_ORDER">DEFAULT_SORTING_ORDER</a></li><li><a href="global.html#DEF_ROW_HEIGHT">DEF_ROW_HEIGHT</a></li><li><a href="global.html#FONT_SIG_PROPS">FONT_SIG_PROPS</a></li><li><a href="global.html#HEAD_ICON_W">HEAD_ICON_W</a></li><li><a href="global.html#OPT_KEYS">OPT_KEYS</a></li><li><a href="global.html#RANK_MISSING">RANK_MISSING</a></li><li><a href="global.html#TAG">TAG</a></li><li><a href="global.html#calcColWidth">calcColWidth</a></li><li><a href="global.html#calcScaleX">calcScaleX</a></li><li><a href="global.html#calcVisibleRange">calcVisibleRange</a></li><li><a href="global.html#collapseSpace">collapseSpace</a></li><li><a href="global.html#defaultComparator">defaultComparator</a></li><li><a href="global.html#fitColWidths">fitColWidths</a></li><li><a href="global.html#getCellInfo">getCellInfo</a></li><li><a href="global.html#getComparator">getComparator</a></li><li><a href="global.html#getFontSig">getFontSig</a></li><li><a href="global.html#getLangText">getLangText</a></li><li><a href="global.html#getNextOrder">getNextOrder</a></li><li><a href="global.html#isSortingOrder">isSortingOrder</a></li><li><a href="global.html#normalizeOpt">normalizeOpt</a></li><li><a href="global.html#sortRows">sortRows</a></li><li><a href="global.html#unscaleWidth">unscaleWidth</a></li><li><a href="global.html#vnodesText">vnodesText</a></li></ul>
+    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-WSmptableVue.html">WSmptableVue</a></li></ul><h3>Global</h3><ul><li><a href="global.html#CELL_PAD_X">CELL_PAD_X</a></li><li><a href="global.html#COL_W_FLOOR">COL_W_FLOOR</a></li><li><a href="global.html#DEFAULT_SORTING_ORDER">DEFAULT_SORTING_ORDER</a></li><li><a href="global.html#DEF_ROW_HEIGHT">DEF_ROW_HEIGHT</a></li><li><a href="global.html#FONT_SIG_PROPS">FONT_SIG_PROPS</a></li><li><a href="global.html#HEAD_ICON_W">HEAD_ICON_W</a></li><li><a href="global.html#OPT_KEYS">OPT_KEYS</a></li><li><a href="global.html#PROP_NAMES">PROP_NAMES</a></li><li><a href="global.html#RANK_MISSING">RANK_MISSING</a></li><li><a href="global.html#TAG">TAG</a></li><li><a href="global.html#calcColWidth">calcColWidth</a></li><li><a href="global.html#calcScaleX">calcScaleX</a></li><li><a href="global.html#calcVisibleRange">calcVisibleRange</a></li><li><a href="global.html#collapseSpace">collapseSpace</a></li><li><a href="global.html#defaultComparator">defaultComparator</a></li><li><a href="global.html#fitColWidths">fitColWidths</a></li><li><a href="global.html#getCellInfo">getCellInfo</a></li><li><a href="global.html#getComparator">getComparator</a></li><li><a href="global.html#getFontSig">getFontSig</a></li><li><a href="global.html#getLangText">getLangText</a></li><li><a href="global.html#getNextOrder">getNextOrder</a></li><li><a href="global.html#isSortingOrder">isSortingOrder</a></li><li><a href="global.html#normalizeOpt">normalizeOpt</a></li><li><a href="global.html#sortRows">sortRows</a></li><li><a href="global.html#unscaleWidth">unscaleWidth</a></li><li><a href="global.html#vnodesText">vnodesText</a></li></ul>
     
 </nav>
 
@@ -83,7 +83,7 @@
         <td>Array</td>
         <td>-</td>
         <td><b>Yes</b></td>
-        <td>輸入資料各欄位keys，須為非空陣列，各項須為字串(可為空字串)或數字，否則表格不更新(opt.debug為true時提示)</td>
+        <td>輸入資料各欄位keys，須為非空陣列，各項須為字串(可為空字串)或數字，否則表格不更新(opt.debug為true時提示)；各項為字面鍵名，含'.'者(如'a.b')取列之'a.b'欄位，不解析為巢狀路徑</td>
     </tr><tr>
         <td><code>opt.rows</code></td>
         <td>Array</td>
@@ -173,7 +173,7 @@
         <td>Object</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入初始排序物件，格式為{ key, order }，只讀其自有屬性，key須在keys內，order為'asc'或'desc'，於首次給予或其key、order改變時套用，預設為null；無效時視為未給(本元件新增之鍵)</td>
+        <td>輸入初始排序物件，格式為{ key, order }，只讀其自有屬性，key須在keys內(依文字比對，數字與其文字視為同一欄)，order為'asc'或'desc'，於首次給予或其key、order改變時套用，預設為null；無效時視為未給(本元件新增之鍵)</td>
     </tr><tr>
         <td><code>opt.sortChange</code></td>
         <td>function</td>
@@ -305,7 +305,7 @@
         <td>Boolean</td>
         <td><code>false</code></td>
         <td>No</td>
-        <td>輸入是否提示無效之輸入布林值，須恰為true才生效(非布林視為false)，預設false。false時opt各鍵(與height、filterall)之無效值靜默改用預設；true時另輸出一則警告，說明哪個鍵因無效已改用預設，格式為'[w-smptable-vue] invalid opt.<鍵>: must be <種類>, using default <預設>'(或結尾為', ignored'、', using the default'；per-key物件之鍵寫為<key>，height、filterall寫為opt.height、opt.filterall)，只含固定詞彙，不含使用端給予之值；出口為opt.funLog(以(msg, { fn, reason, key })呼叫)，未給則console.warn；同一鍵每個行程(頁面)只警告一次(wsemi getOptReader)。opt本身非一般物件或不可讀時讀不到debug，不提示</td>
+        <td>輸入是否提示無效之輸入布林值，須恰為true才生效(非布林視為false)，預設false。false時opt各鍵(與height、filterall)之無效值靜默改用預設；true時另輸出一則警告，說明哪個鍵因無效已改用預設，格式為'[w-smptable-vue] invalid opt.<鍵>: must be <種類>, using default <預設>'(或結尾為', ignored'、', using the default'；per-key物件之鍵寫為<key>，height、filterall非opt之鍵，寫為height、filterall)，只含固定詞彙，不含使用端給予之值；出口為opt.funLog(以(msg, { fn, reason, key })呼叫)，未給則console.warn；同一鍵每個行程(頁面)只警告一次(wsemi getOptReader)。opt本身非一般物件或不可讀時讀不到debug，不提示</td>
     </tr><tr>
         <td><code>opt.logDetail</code></td>
         <td>Boolean</td>
@@ -329,7 +329,7 @@
         <td>String|Number</td>
         <td><code>''</code></td>
         <td>No</td>
-        <td>輸入對全表數據進行過濾之字串，數字以其文字比對：各列於opt.keys各欄(含隱藏之欄)之顯示文字(有opt.kpCellFormat者為其結果，物件與陣列為其JSON)逐一判斷是否含filterall整串(區分大小寫，不以空白分割為多個關鍵字，不跨欄比對)，任一欄含者該列保留，opt.keys以外之鍵不比對；''、null、undefined為不過濾，其他型別亦不過濾並依opt.debug提示；比對時拋錯則維持全部列並於console提示一次；改變時捲回頂端，預設為''</td>
+        <td>輸入對全表數據進行過濾之字串，數字以其文字比對：各列於opt.keys各欄(含隱藏之欄)之顯示文字(有opt.kpCellFormat者為其結果，物件與陣列為其JSON)逐一判斷是否含filterall整串(區分大小寫，不以空白分割為多個關鍵字，不跨欄比對)，任一欄含者該列保留，opt.keys以外之鍵不比對；''、null、undefined為不過濾，其他型別亦不過濾並依opt.debug提示；讀取某列之某欄即拋錯者該欄視為空文字，其餘欄照常比對，並於console提示一次(附欄位key)；改變時捲回頂端，預設為''</td>
     </tr></tbody>
 </table>
 
@@ -397,7 +397,7 @@
         <td>Array</td>
         <td>-</td>
         <td><b>Yes</b></td>
-        <td>輸入資料各欄位keys，須為非空陣列，各項須為字串(可為空字串)或數字，否則表格不更新(opt.debug為true時提示)</td>
+        <td>輸入資料各欄位keys，須為非空陣列，各項須為字串(可為空字串)或數字，否則表格不更新(opt.debug為true時提示)；各項為字面鍵名，含'.'者(如'a.b')取列之'a.b'欄位，不解析為巢狀路徑</td>
     </tr><tr>
         <td><code>opt.rows</code></td>
         <td>Array</td>
@@ -487,7 +487,7 @@
         <td>Object</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入初始排序物件，格式為{ key, order }，只讀其自有屬性，key須在keys內，order為'asc'或'desc'，於首次給予或其key、order改變時套用，預設為null；無效時視為未給(本元件新增之鍵)</td>
+        <td>輸入初始排序物件，格式為{ key, order }，只讀其自有屬性，key須在keys內(依文字比對，數字與其文字視為同一欄)，order為'asc'或'desc'，於首次給予或其key、order改變時套用，預設為null；無效時視為未給(本元件新增之鍵)</td>
     </tr><tr>
         <td><code>opt.sortChange</code></td>
         <td>function</td>
@@ -619,7 +619,7 @@
         <td>Boolean</td>
         <td><code>false</code></td>
         <td>No</td>
-        <td>輸入是否提示無效之輸入布林值，須恰為true才生效(非布林視為false)，預設false。false時opt各鍵(與height、filterall)之無效值靜默改用預設；true時另輸出一則警告，說明哪個鍵因無效已改用預設，格式為'[w-smptable-vue] invalid opt.<鍵>: must be <種類>, using default <預設>'(或結尾為', ignored'、', using the default'；per-key物件之鍵寫為<key>，height、filterall寫為opt.height、opt.filterall)，只含固定詞彙，不含使用端給予之值；出口為opt.funLog(以(msg, { fn, reason, key })呼叫)，未給則console.warn；同一鍵每個行程(頁面)只警告一次(wsemi getOptReader)。opt本身非一般物件或不可讀時讀不到debug，不提示</td>
+        <td>輸入是否提示無效之輸入布林值，須恰為true才生效(非布林視為false)，預設false。false時opt各鍵(與height、filterall)之無效值靜默改用預設；true時另輸出一則警告，說明哪個鍵因無效已改用預設，格式為'[w-smptable-vue] invalid opt.<鍵>: must be <種類>, using default <預設>'(或結尾為', ignored'、', using the default'；per-key物件之鍵寫為<key>，height、filterall非opt之鍵，寫為height、filterall)，只含固定詞彙，不含使用端給予之值；出口為opt.funLog(以(msg, { fn, reason, key })呼叫)，未給則console.warn；同一鍵每個行程(頁面)只警告一次(wsemi getOptReader)。opt本身非一般物件或不可讀時讀不到debug，不提示</td>
     </tr><tr>
         <td><code>opt.logDetail</code></td>
         <td>Boolean</td>
@@ -643,7 +643,7 @@
         <td>String|Number</td>
         <td><code>''</code></td>
         <td>No</td>
-        <td>輸入對全表數據進行過濾之字串，數字以其文字比對：各列於opt.keys各欄(含隱藏之欄)之顯示文字(有opt.kpCellFormat者為其結果，物件與陣列為其JSON)逐一判斷是否含filterall整串(區分大小寫，不以空白分割為多個關鍵字，不跨欄比對)，任一欄含者該列保留，opt.keys以外之鍵不比對；''、null、undefined為不過濾，其他型別亦不過濾並依opt.debug提示；比對時拋錯則維持全部列並於console提示一次；改變時捲回頂端，預設為''</td>
+        <td>輸入對全表數據進行過濾之字串，數字以其文字比對：各列於opt.keys各欄(含隱藏之欄)之顯示文字(有opt.kpCellFormat者為其結果，物件與陣列為其JSON)逐一判斷是否含filterall整串(區分大小寫，不以空白分割為多個關鍵字，不跨欄比對)，任一欄含者該列保留，opt.keys以外之鍵不比對；''、null、undefined為不過濾，其他型別亦不過濾並依opt.debug提示；讀取某列之某欄即拋錯者該欄視為空文字，其餘欄照常比對，並於console提示一次(附欄位key)；改變時捲回頂端，預設為''</td>
     </tr></tbody>
 </table>
 
@@ -777,7 +777,7 @@
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Wed Dec 30 2026 16:39:28 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Fri Jan 01 2027 07:55:52 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>

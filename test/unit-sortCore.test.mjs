@@ -212,10 +212,25 @@ describe('unit-sortCore', function() {
         assert.strictEqual(r1.find((x) => x.id === 'r0'), rows[0])
     })
 
-    it('SC10 巢狀 key(lodash get 路徑)與 ag-grid 之欄位取值同', function() {
-        let rows = [{ id: 'a', p: { q: 3 } }, { id: 'b', p: { q: 1 } }, { id: 'c', p: { q: 2 } }]
-        assert.deepStrictEqual(sortRows(rows, 'p.q', 'asc', null).map((x) => x.id), ['b', 'c', 'a'])
-        assert.deepStrictEqual(sortRows(rows, 'p.q', 'asc', null).map((x) => x.id), agSort(rows, 'p.q', 'asc', undefined).map((x) => x.id))
+    it('SC10 鍵名含 \'.\' 者取列之同名欄位, 不取巢狀值: 同名欄位與巢狀值之次序相反時依同名欄位; 只有巢狀值之列視為缺值(排最前)', function() {
+        //spec: README〈排序與過濾〉opt.keys 之各項為字面鍵名, 含 '.' 者不解析為巢狀路徑
+        let rows = [
+            { 'id': 'a', 'p.q': 1, 'p': { q: 9 } },
+            { 'id': 'b', 'p.q': 3, 'p': { q: 7 } },
+            { id: 'c', p: { q: 8 } },
+            { 'id': 'd', 'p.q': 2, 'p': { q: 6 } },
+        ]
+        let ids = (order, method) => sortRows(rows, 'p.q', order, method).map((x) => x.id)
+        assert.deepStrictEqual(ids('asc', null), ['c', 'a', 'd', 'b'])
+        assert.deepStrictEqual(ids('desc', null), ['b', 'd', 'a', 'c'])
+        //比較函數收到之值亦為同名欄位者
+        let got = new Set()
+        sortRows(rows, 'p.q', 'asc', (a, b) => {
+            got.add(a)
+            got.add(b)
+            return 0
+        })
+        assert.deepStrictEqual(Array.from(got).map((v) => String(v)).sort(), ['1', '2', '3', 'undefined'])
     })
 
     it('SC11 toNumber 只在為函數時呼叫: 自有而非函數者視為一般值, 不拋錯', function() {

@@ -7,6 +7,7 @@
 | 功能 | 狀態 | 規則 | 測試 |
 |---|---|---|---|
 | 虛擬捲動(只繪製可視範圍上下各 rowBuffer 列,上下撐高列) | 完成 | R1 | e2e-virtual EV1～EV6、unit-viewCore VC4 |
+| 欄位 key 一律為字面鍵名(含 `.` 者取列之同名欄位,不解析為巢狀路徑),儲存格、`kpCellFormat`、`kpRowStyle`、排序、過濾與三個方法一致;晚於 1.0.21 | 完成 | R9、R14 | e2e-empty EM8、unit-sortCore SC10 |
 | 欄寬依全部列文字(依顯示之空白規則)量測一次後固定;kpHeadWidth、min、max(isenum 判定)、autoFitColumn(每欄不縮) | 完成 | R2 | e2e-virtual EV1、EV4、EV5,unit-viewCore VC6、VC7、VC9、VC15、VC16,unit-normalizeOpt NO17,e2e-recalc RC7、RC11 |
 | 網頁字型載入完成後重新量測欄寬;字寬快取於每次套用 opt 換新 | 完成 | R2 | e2e-recalc RC5、RC5b、RC6 |
 | 欄寬量測套用該欄 `kpColStyle`(Vue 自身之 vnode/patch 建量測 td、依 `FONT_SIG_PROPS` 簽章分別快取、transform 類取消;建立失敗退為無樣式並提示一次;Gitea 344 之 1.1) | 完成 | R15 | e2e-colwidth CW1～CW8、CW15～CW18,unit-viewCore VC11,unit-diagSites DS3 |
@@ -15,15 +16,15 @@
 | README〈欄寬與 DOM 結構〉(量測表同為 `table.wst-table`,取表頭用 `.wst-scroller thead th`;Gitea 344 之 1.4) | 完成 | R15、R16 | e2e-colwidth CW15、CW16 |
 | 欄寬量測不受祖先元素 `transform` 縮放影響(量測表內版面寬固定之參考元素 `div.wst-measure-ref` 求水平縮放比,逐字寬還原為版面寬度;祖先 CSS `zoom` 同;不可量測時不寫入字寬快取;與 1.1 同一條 `fillChars` 路徑;祖先含旋轉者不校正〔縮放比回 1,欄寬有限不爆量〕;Gitea 344 之補充) | 完成 | R18 | e2e-xform XF1～XF11,unit-viewCore VC13、VC14 |
 | 表頭固定於頂端(sticky)與下框線 | 完成 | R3 | e2e-thead ET1 |
-| 表頭排序(預設比較〔混合型別時為與輸入次序無關之全序〕、自訂比較、auto〔w-component-vue 之 autoComparator〕、排序循環、sortInit、sortChange、穩定序;無法比較者視為相同並提示一次) | 完成 | R4 | e2e-sort ES1～ES5、unit-sortCore SC1～SC15(SC4、SC5 為 auto 之接線)、e2e-recalc RC10 |
-| filterall 全表過濾(w-component-vue 之 filterRowsByAll;逐欄比對 `opt.keys` 各欄〔含隱藏欄〕之顯示文字,有 `kpCellFormat` 者為其結果,拋錯者用原值並提示一次;收字串與數字;讀取列值拋錯時維持全部列) | 完成 | R5 | e2e-empty EM2、EM6、EM7、e2e-recalc RC2、RC2b、RC3、RC3b、e2e-compat EC-A5 |
+| 表頭排序(預設比較〔混合型別時為與輸入次序無關之全序〕、自訂比較、auto〔w-component-vue 之 autoComparator〕、排序循環、sortInit、sortChange、穩定序;無法比較者視為相同並提示一次) | 完成 | R4 | e2e-sort ES1～ES6、unit-normalizeOpt NO33、unit-sortCore SC1～SC15(SC4、SC5 為 auto 之接線)、e2e-recalc RC10 |
+| filterall 全表過濾(w-component-vue 之 filterRowsByAll;逐欄比對 `opt.keys` 各欄〔含隱藏欄〕之顯示文字,有 `kpCellFormat` 者為其結果,拋錯者用原值並提示一次;收字串與數字;讀取拋錯之欄視為空文字,其餘欄與其他列照常比對,提示一次並附欄位 key) | 完成 | R5 | e2e-empty EM2、EM6、EM7、e2e-recalc RC2、RC2b、RC3、RC3b、e2e-compat EC-A5 |
 | head-render、cell-render slot;kpCellFormat | 完成 | R6 | e2e-slots SL1～SL4 |
 | 點擊、雙擊、滑鼠移入移出事件(回呼拋錯不中斷;離開事件由移入當時之回呼接收;回呼內可換 opt 或銷毀) | 完成 | R7 | e2e-events EE1～EE4、e2e-callbacks CB1～CB6 |
 | 空資料與過濾為 0 筆之文字(language、localeText、showOverlayWhenFilteredEmpty) | 完成 | R8 | e2e-empty EM1～EM3、unit-getLangText |
 | getNowData、getDisplayData、getDisplayDataKeys(各列以 w-component-vue 之 pickRowsByKeys 自深拷貝提取,`'__proto__'` 自有鍵保留;列不具該鍵者為 `''`) | 完成 | R9 | e2e-empty EM4、EM5、e2e-compat |
-| 取自 w-component-vue `src/js` 之 5 個函數(cvCellText、getRowValue、pickRowsByKeys、autoComparator、filterRowsByAll),無本地實作;w-component-vue 列於 dependencies | 完成 | R14 | unit-sharedFuncs SF0～SF4、unit-viewCore VC10、VC17、unit-sortCore SC4、SC5、SC15、e2e-empty EM5～EM7 |
+| 取自 w-component-vue `src/js` 之 5 個函數(cvCellText、getRowValue、pickRowsByKeys、autoComparator、filterRowsByAll),無本地實作;w-component-vue 列於 dependencies | 完成 | R14 | unit-sharedFuncs SF0～SF5、unit-viewCore VC10、VC17、unit-sortCore SC4、SC5、SC15、e2e-empty EM5～EM7 |
 | 儲存格、排序、`kpRowStyle` 依欄位 key 取列值(getRowValue),與 getNowData、getDisplayData 一致;keys 含 `Object.prototype` 之成員名而列不具該鍵者為空 | 完成 | R6、R9、R14 | unit-viewCore VC17、unit-sortCore SC15、e2e-empty EM5、e2e-recalc RC14、e2e-compat EC-A6 |
-| opt 之檢測(getOptReader;一般物件、只讀自有屬性、每鍵只讀一次;無效值只在 debug 為 true 時提示、去重由 getOptReader;keys 各項限字串與數字;opt 改為未給時清空) | 完成 | R10 | unit-normalizeOpt NO1～NO32、unit-diagSites、e2e-console EC1～EC4、e2e-recalc RC1 |
+| opt 之檢測(getOptReader;一般物件、只讀自有屬性、每鍵只讀一次;無效值只在 debug 為 true 時提示、去重由 getOptReader;keys 各項限字串與數字;opt 改為未給時清空) | 完成 | R10 | unit-normalizeOpt NO1～NO34、unit-diagSites、e2e-console EC1～EC4、e2e-recalc RC1 |
 | 診斷輸出(每次套用以快照建一次 getDiag;logDetail、funLog 只取自有) | 完成 | R10 | e2e-console EC3～EC5、EC9、EC10、e2e-recalc RC13 |
 | 與 w-aggrid-vue 之結果相同(同一份 opt;例外見 R11;oracle 為 devDependencies 之版本,現為 2.1.109) | 完成 | R11 | e2e-compat EC-A1～EC-A6 |
 | 範例(src/App*.vue;千分位用 wsemi cfinancial) | 完成 | R12 | unit-appExamples AE1 |
@@ -33,10 +34,9 @@
 ## 已知缺口與待辦
 
 - 元素高度上限(Chromium 實測表格至多 33,554,432 px)使列高 34 px 時約 98 萬列以上捲不到:已提示一次,未以分段捲動等方式解決.
-- `height`、`filterall` 之無效值提示之鍵寫為 `opt.height`、`opt.filterall`(getOptReader 之訊息格式只有 `opt.` 前綴;兩者實為 prop).
-- 欄位 key 含 `.` 者目前解析為路徑(`a.b` 取 `row.a.b`),w-aggrid-vue 2.1.109 為字面鍵名;由 w-component-vue 之 `getRowValue`、`filterRowsByAll`、`pickRowsByKeys` 改版統一,本套件升版後隨之改變,不自行處理,亦未為路徑寫測試.
 - filterall 對給有 `kpCellFormat` 之欄逐列呼叫其函數(1 萬列、10 欄、皆不命中時約 17 毫秒,改前約 2 毫秒;該函數耗時者依其耗時增加).
-- 列之欄位讀取拋錯時,filterall 維持全部列並提示(R5);兩方法與顯示對此類列未另設保護.
+- 待做(2027-01-01 裁定):`kpRowStyle` 任一函數拋錯時整列不套樣式,與 w-aggrid-vue 一致;目前只略過該鍵.
+- 列之欄位讀取拋錯時,只有 filterall 有處置(該欄視為空文字並提示,R5);顯示、排序與兩個取列之方法(先深拷貝全列)對此類列未另設保護.
 - 未支援 w-aggrid-vue 之過濾器、編輯、核選、拖曳、固定欄、置頂置底列、欄合併、貼上、上傳下載、`cell-tooltip` slot、getApi(`head-tooltip` 已支援,見 R17;差異:本元件取其文字設為原生 `title`,不顯示 HTML 提示框).
 - 欄寬量測之限制(R15,README 載明):儲存格盒模型(padding、border、margin、width)與 `display`、`cell-render` 於文字外另繪之內容(以 `kpCellExtraWidth` 補)、量測後才改變之 `kpColStyle` 回傳值皆不計入,不重新量測;以 `FontFace` 載入後才加入 `document.fonts` 之字型瀏覽器不發載入完成事件,亦不重新量測.
 - `head-tooltip` 之原生 `title` 不保留元素與樣式、只取非空文字節點(各一行);若要 HTML 提示框須另案.
@@ -45,6 +45,7 @@
 
 ## 最近一次驗證
 
+- 2027-01-01(ag2014:欄位取值與選項提示統一;R4、R5、R6、R10、R14;晚於 1.0.21):全套 `npm test`(parallel)`199 passing`、0 failing、0 pending;eslint(`src`、`test`、`toolg`)0 problems.改前版:unit 7 案、e2e 5 案轉紅;另以 11 版逐項改回舊寫法,皆轉紅.變異檢查(只用單元檔)76 個:殺 74(其中 8 個補 SF5 後轉殺)、2 個等價(規則帳本〈變異〉).相依:w-component-vue 2.5.129、wsemi 1.9.135(devDependencies:w-aggrid-vue 2.1.109、w-package-tools-e2e 1.0.107).`dist` 未重建,仍為改前之內容.
 - 2026-12-30(st1822 第二輪:過濾範圍與取值統一;R5、R6、R9、R14;晚於 1.0.20):全套 `npm test`(parallel)`194 passing`、0 failing、0 pending;eslint 0 problems.改前版:unit 4 案、e2e 8 案轉紅;7 項逐項改回皆轉紅.變異檢查:兩輪合計無未跑者,存活者皆已處置(規則帳本〈變異〉).新舊對拍 78 頁、1,869 步,只有 keys 含 `__proto__` 而列不具該欄位之 1 頁不同(刻意;工具先以 4 種植入差異驗過).相依:w-component-vue 2.5.127、wsemi 1.9.132(devDependencies:w-aggrid-vue 2.1.109).`dist` 未重建,仍為改前之內容.
 - 2026-12-30(st1822 首輪:外審 29 條之修正;R2、R4、R5、R7、R10、R13、R15;晚於 1.0.20):全套 `npm test`(parallel)`186 passing`、0 failing、0 pending;其前一次 EC-A2 於整機 CPU 滿載時等待逾時(185 passing),單跑即過,未放寬時限.改前版:e2e 20 案、unit 12 案轉紅,其後新增或增補之 5 案亦紅;24 項修正逐一改回皆轉紅.有效輸入之新舊對拍 78 頁、1,869 步無差異(對拍工具先以 3 種植入差異驗過).eslint 0 problems.相依:w-component-vue 2.5.127、wsemi 1.9.131(devDependencies:w-aggrid-vue 2.1.108).`dist` 未重建,仍為改前之內容.變異檢查見規則帳本〈變異〉.
 - 2026-12-17(Gitea 344 之 1.5:祖先元素帶 `transform` 縮放時之字寬量測,R18):全套 `npm test` 同指令(parallel)連跑 5 次(各 `155 passing`、0 failing、0 pending)與 `--no-parallel` 1 次(`155 passing (1m)`);另於複本目錄(src、dist、test 與必要相依之實體複本)平行與非平行各 1 次皆 155 passing;e2e-xform 單檔連跑 20 次各 11 passing;eslint(變更檔 10 個)0 problems.修前版(1.5 開工時之工作樹)疊上最終測試:XF1～XF10、VC13、VC14 共 12 案紅;外審後新增之旋轉防護(XF11、VC13 之旋轉案)對外審前版(無防護)2 案紅(VC13、XF11).mutcheck 機械變異(`viewCore.mjs` 之 `calcScaleX`/`unscaleWidth`)53 個:殺 51、存活 2(皆等價,證據見規則帳本 R18);dist 手工變異(`.vue` 之改動點)24 個:殺 20、存活 4(x/1 恆等、不可達之防禦、貼 1 之快取等價、讀取次序等價).既有欄寬不變:無祖先變形之 168 個預設逐欄欄寬 0 處不同(含旋轉、`skewX`、`skewY` 之 18 組亦與修前相同);有祖先縮放者修前最大差 288 px、修後 ≤ 1 px.dist umd 116,460 bytes、map 162,765 bytes.

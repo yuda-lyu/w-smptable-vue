@@ -5,7 +5,9 @@
 import fs from 'fs'
 import path from 'path'
 import assert from 'assert'
+import getDiag from 'wsemi/src/getDiag.mjs'
 import { parseCode, parseFile, walkAll, findNameRefs, findCalls } from './tools/scanSrc.mjs'
+import { loadComponent } from './tools/vueScript.mjs'
 
 
 let DIR = path.resolve('src/components')
@@ -184,6 +186,45 @@ describe('unit-sharedFuncs', function() {
             assert.strictEqual(typeof mod.default, 'function', name)
             assert.strictEqual(mod.default.name, name, name)
         }
+    })
+
+    it('SF5 filterRows 交給 filterRowsByAll 之列、文字、欄位、取文字函數與拋錯之處置', async function() {
+        //spec(README): 「filterall 逐欄比對 opt.keys 各欄(含隱藏之欄)之顯示文字」「opt.keys 以外之鍵不比對」「有 opt.kpCellFormat 之欄以其結果比對」
+        //spec(README): 過濾時讀取某欄之值即拋錯者, 該列之該欄視為空文字, 其餘欄與其他列照常比對, 提示一次並載明欄位
+        let { methods } = await loadComponent()
+        let logs = []
+        let genVo = (filterall) => {
+            let { getCellText, logErrOnce, filterRows } = methods
+            let thr = { a: 'foo3' }
+            Object.defineProperty(thr, 'b', {
+                enumerable: true,
+                get: () => {
+                    throw new RangeError('CANARY')
+                },
+            })
+            let rows = [{ a: 'foo1', b: 1 }, { a: 'x2', b: 2, c: 'foo' }, thr, { a: 'x4', b: 4 }]
+            let cfg = { rows, keys: ['b', 'a'], kpCellFormat: { b: (v) => `No.${v}` } }
+            let diag = getDiag({ funLog: (...args) => logs.push(args) }, { safeKeys: ['colKey'] })
+            return { filterall, getCellText, logErrOnce, filterRows, $_st: { cfg, logged: {}, diag } }
+        }
+        let inds = (filterall) => {
+            let vo = genVo(filterall)
+            let rs = vo.filterRows()
+            return rs.map((r) => vo.$_st.cfg.rows.indexOf(r))
+        }
+
+        //未過濾: 全部列, 不讀取欄位值故無提示
+        assert.deepStrictEqual(inds(''), [0, 1, 2, 3])
+        assert.strictEqual(logs.length, 0)
+
+        //第 2 列之 foo 只在 keys 以外之 c 欄; 第 3 列之 b 欄拋錯而 a 欄命中
+        assert.deepStrictEqual(inds('foo'), [0, 2])
+        assert.strictEqual(logs.length, 1)
+        assert.strictEqual(logs[0][0], '[w-smptable-vue] reading the column named in colKey threw when filtering, it is treated as empty')
+        assert.deepStrictEqual(logs[0][1], { colKey: 'b', errType: 'RangeError' })
+
+        //以格式化後之文字比對
+        assert.deepStrictEqual(inds('No.4'), [3])
     })
 
 })

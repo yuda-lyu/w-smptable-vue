@@ -252,7 +252,7 @@ let STYLE_POINTER = { cursor: 'pointer' }
  * 以虛擬捲動呈現全部資料列並可排序之輕量Vue2表格元件，接口名稱與w-aggrid-vue一致(僅收本元件實作之鍵)，只繪製可視範圍之列，上下以固定高度之撐高列代替未顯示之列
  *
  * @vue-prop {Object} opt 輸入資料設定物件，未給(null、undefined)時表格為空白，由有效之設定改為未給時清空(欄、列與排序狀態皆清除)；有給予但非一般物件(原型為Object.prototype或null)時表格不更新(維持現況)；只讀其自有屬性(含各per-key物件)；各鍵給了而無效時改用預設，只在opt.debug為true時提示(見opt.debug)
- * @vue-prop {Array} opt.keys 輸入資料各欄位keys，須為非空陣列，各項須為字串(可為空字串)或數字，否則表格不更新(opt.debug為true時提示)
+ * @vue-prop {Array} opt.keys 輸入資料各欄位keys，須為非空陣列，各項須為字串(可為空字串)或數字，否則表格不更新(opt.debug為true時提示)；各項為字面鍵名，含'.'者(如'a.b')取列之'a.b'欄位，不解析為巢狀路徑
  * @vue-prop {Array} opt.rows 輸入資料列，各列為物件，內含各欄位keys之值，例[{},{},...,{}]；非陣列時表格不更新(opt.debug為true時提示)；全部列皆可捲動檢視(只繪製可視範圍之列)；列之就地修改(例如rows[0].name='x')使可視列之文字隨之更新，但欄寬、排序、過濾不重算，須以新陣列取代rows
  * @vue-prop {Object} [opt.kpHead={}] 輸入key對應head物件，值為字串或數字，預設各key值為本身key值
  * @vue-prop {Number} [opt.defHeadMinWidth=null] 輸入cell預設最小寬度數字(px)，須為有限數(可為數字字串)，預設為null
@@ -270,7 +270,7 @@ let STYLE_POINTER = { cursor: 'pointer' }
  * @vue-prop {Object} [opt.kpHeadSortMethod={}] 輸入key對應head之排序方式函數或字串，同defHeadSortMethod，預設各key值為defHeadSortMethod；null、undefined視為未給，值非函數且非非空字串者亦用defHeadSortMethod
  * @vue-prop {Array} [opt.defHeadSortingOrder=['asc','desc',null]] 輸入head預設之點擊排序循環陣列，元素限'asc'、'desc'、null，同ag-grid之sortingOrder，預設為['asc','desc',null]；無效時用預設(本元件新增之鍵)
  * @vue-prop {Object} [opt.kpHeadSortingOrder={}] 輸入key對應head之點擊排序循環陣列物件，例如{ n: ['desc','asc'] }，預設各key值為defHeadSortingOrder；值無效時用defHeadSortingOrder(本元件新增之鍵)
- * @vue-prop {Object} [opt.sortInit=null] 輸入初始排序物件，格式為{ key, order }，只讀其自有屬性，key須在keys內，order為'asc'或'desc'，於首次給予或其key、order改變時套用，預設為null；無效時視為未給(本元件新增之鍵)
+ * @vue-prop {Object} [opt.sortInit=null] 輸入初始排序物件，格式為{ key, order }，只讀其自有屬性，key須在keys內(依文字比對，數字與其文字視為同一欄)，order為'asc'或'desc'，於首次給予或其key、order改變時套用，預設為null；無效時視為未給(本元件新增之鍵)
  * @vue-prop {Function} [opt.sortChange=()=>{}] 輸入點擊表頭改變排序之觸發事件，傳入{ key, order }，order為'asc'、'desc'或null(不排序)，於顯示列重新排序之後觸發(有無法比較之值時亦觸發)，預設為()=>{}(本元件新增之鍵)；函數拋錯時同rowClick
  * @vue-prop {Object} [opt.kpHeadHide={}] 輸入key對應head是否隱藏物件，值須為布林，預設各key值為false；隱藏之欄仍可由sortInit作為排序依據，亦仍參與filterall之比對
  * @vue-prop {Object} [opt.kpRowStyle={}] 輸入key對應row style之物件，可設定各key欄之函數，函數給予該列該key之值，需回傳row style物件，多個key之結果依序合併，預設各key值為undefined
@@ -292,11 +292,11 @@ let STYLE_POINTER = { cursor: 'pointer' }
  * @vue-prop {String} [opt.language='en'] 輸入指定語系字串，可選'en'、'zh-tw'、'zh-cn'，預設為'en'
  * @vue-prop {Object} [opt.localeText={}] 輸入覆寫表格文字之字典物件，本元件只用'noRowsToShow'(數據為空)與'noRowsToShowFiltered'(數據列數大於0而filterall使顯示列數為0)，值為字串(可為空字串)；查找順序為先查本字典，查無再用opt.language之內建字典(未知語系用en)；非一般物件時視為未給予，值非字串之鍵略過。內建文字同w-aggrid-vue：noRowsToShow為en'No Rows To Show'、zh-tw'無資料可顯示'、zh-cn'无数据可显示'；noRowsToShowFiltered為en'No Rows Match The Filter'、zh-tw'無符合過濾條件之資料'、zh-cn'无符合过滤条件的数据'
  * @vue-prop {Boolean} [opt.showOverlayWhenFilteredEmpty=true] 輸入是否於數據列數大於0而filterall使顯示列數為0時改顯示'noRowsToShowFiltered'，設為false則顯示'noRowsToShow'；非布林值時使用預設true
- * @vue-prop {Boolean} [opt.debug=false] 輸入是否提示無效之輸入布林值，須恰為true才生效(非布林視為false)，預設false。false時opt各鍵(與height、filterall)之無效值靜默改用預設；true時另輸出一則警告，說明哪個鍵因無效已改用預設，格式為'[w-smptable-vue] invalid opt.<鍵>: must be <種類>, using default <預設>'(或結尾為', ignored'、', using the default'；per-key物件之鍵寫為<key>，height、filterall寫為opt.height、opt.filterall)，只含固定詞彙，不含使用端給予之值；出口為opt.funLog(以(msg, { fn, reason, key })呼叫)，未給則console.warn；同一鍵每個行程(頁面)只警告一次(wsemi getOptReader)。opt本身非一般物件或不可讀時讀不到debug，不提示
+ * @vue-prop {Boolean} [opt.debug=false] 輸入是否提示無效之輸入布林值，須恰為true才生效(非布林視為false)，預設false。false時opt各鍵(與height、filterall)之無效值靜默改用預設；true時另輸出一則警告，說明哪個鍵因無效已改用預設，格式為'[w-smptable-vue] invalid opt.<鍵>: must be <種類>, using default <預設>'(或結尾為', ignored'、', using the default'；per-key物件之鍵寫為<key>，height、filterall非opt之鍵，寫為height、filterall)，只含固定詞彙，不含使用端給予之值；出口為opt.funLog(以(msg, { fn, reason, key })呼叫)，未給則console.warn；同一鍵每個行程(頁面)只警告一次(wsemi getOptReader)。opt本身非一般物件或不可讀時讀不到debug，不提示
  * @vue-prop {Boolean} [opt.logDetail=false] 輸入是否於console輸出遮罩後之細節，預設false。本元件之診斷訊息(使用端函數拋錯、總高超過瀏覽器上限、容器高未受限等狀態訊息)預設只輸出固定詞彙與鍵名，不輸出使用端給予之值、錯誤訊息原文與堆疊；設為true時改輸出細節(經wsemi遮罩)。其值須恰為true才生效；於每次套用opt時讀取一次
  * @vue-prop {Function} [opt.funLog=null] 輸入輸出函數，預設null。給予函數時，本元件之診斷輸出以(label, safe, detail)呼叫它而不寫console(logDetail不作用)；opt.debug為true時，無效輸入之警告亦以(msg, { fn, reason, key })呼叫它(同wsemi之慣例：同一個funLog收兩種形狀)；給予空函數即可關閉本元件全部console輸出；函數自身拋錯不影響本元件；於每次套用opt時讀取一次(只讀自有屬性)
  * @vue-prop {Number|String} [height=300] 表格高度，非負數字(或數字字串)之單位為px；字串為CSS之height值，須通過瀏覽器之CSS.supports('height', 值)，例如'300px'、'50vh'、'calc(100vh - 120px)'；其餘(例如'abc'、'-5px')用預設300並依opt.debug提示，預設300。百分比相對於元件之根元素(height為'100%'時，須宿主給元件定高，例如元件之style為'height:100%'且其父層定高)；'auto'、'fit-content'、元件根元素無定高時之'100%'等使容器高隨內容增高者，虛擬捲動失效(全部列皆繪製)，於版面計算後提示一次
- * @vue-prop {String|Number} [filterall=''] 輸入對全表數據進行過濾之字串，數字以其文字比對：各列於opt.keys各欄(含隱藏之欄)之顯示文字(有opt.kpCellFormat者為其結果，物件與陣列為其JSON)逐一判斷是否含filterall整串(區分大小寫，不以空白分割為多個關鍵字，不跨欄比對)，任一欄含者該列保留，opt.keys以外之鍵不比對；''、null、undefined為不過濾，其他型別亦不過濾並依opt.debug提示；比對時拋錯則維持全部列並於console提示一次；改變時捲回頂端，預設為''
+ * @vue-prop {String|Number} [filterall=''] 輸入對全表數據進行過濾之字串，數字以其文字比對：各列於opt.keys各欄(含隱藏之欄)之顯示文字(有opt.kpCellFormat者為其結果，物件與陣列為其JSON)逐一判斷是否含filterall整串(區分大小寫，不以空白分割為多個關鍵字，不跨欄比對)，任一欄含者該列保留，opt.keys以外之鍵不比對；''、null、undefined為不過濾，其他型別亦不過濾並依opt.debug提示；讀取某列之某欄即拋錯者該欄視為空文字，其餘欄照常比對，並於console提示一次(附欄位key)；改變時捲回頂端，預設為''
  * @vue-data {String} [state='showing'] 元件根節點(class為CompCssWSmptableVue)之DOM屬性state，'showing'為初值，掛載後首次量完欄寬並繪製時改為'shown'，之後不再回到'showing'(不同於w-aggrid-vue之淡入，本元件無淡入)；供使用端(例如e2e截圖)以[state="shown"]等待；不代表數據已載入
  */
 export default {
@@ -563,7 +563,7 @@ export default {
         },
 
         hintHeight: function() {
-            //height給了而無效時用預設300px, 並經本次opt之getOptReader出口提示(opt.debug為true才輸出, 同一行程一次; 訊息之名稱依其格式為opt.height)
+            //height給了而無效時用預設300px, 並經本次opt之getOptReader出口提示(opt.debug為true才輸出, 同一行程一次; 訊息之名稱見normalizeOpt之PROP_NAMES)
             let vo = this
             let st = vo.$_st
             if (!heightCss(vo.height).ok && isfun(st.warnOpt)) {
@@ -572,7 +572,7 @@ export default {
         },
 
         hintFilterall: function() {
-            //filterall給了而無效時不過濾, 提示之出口與去重同height(訊息之名稱為opt.filterall)
+            //filterall給了而無效時不過濾, 提示之出口與去重同height
             let vo = this
             let st = vo.$_st
             if (!filterText(vo.filterall).ok && isfun(st.warnOpt)) {
@@ -953,7 +953,7 @@ export default {
 
         filterRows: function() {
             //依filterall過濾: 逐欄比對keys各欄(含隱藏欄)之顯示文字, 文字與畫面同由getCellText取得(kpCellFormat之函數拋錯時用原值並提示)
-            //比對時拋錯(如列之某欄讀取即拋錯)則維持全部列並提示一次
+            //讀取列之某欄即拋錯者, 該列之該欄視為空文字, 其餘欄與其他列照常比對, 提示一次並附欄位key
             let vo = this
             let cfg = vo.$_st.cfg
             if (!cfg) {
@@ -962,13 +962,10 @@ export default {
             let getText = (value, key, row) => {
                 return vo.getCellText(row, { key, fmt: cfg.kpCellFormat[key] })
             }
-            try {
-                return filterRowsByAll(cfg.rows, filterText(vo.filterall).text, { keys: cfg.keys, getText })
+            let onError = (err, { key }) => {
+                vo.logErrOnce('[w-smptable-vue] reading the column named in colKey threw when filtering, it is treated as empty', err, { colKey: key })
             }
-            catch (err) {
-                vo.logErrOnce('[w-smptable-vue] filterall can not be compared with the rows, all rows are kept', err)
-                return cfg.rows
-            }
+            return filterRowsByAll(cfg.rows, filterText(vo.filterall).text, { keys: cfg.keys, getText, onError })
         },
 
         sortView: function(rows) {

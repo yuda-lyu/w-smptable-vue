@@ -175,6 +175,33 @@ describe('e2e-sort', function() {
         }
     })
 
+    it('ES6 sortInit 之 key 與 opt.keys 之型別不同(數字與其文字): 照常套用, 表頭標示該欄, 再點自 desc 循環至不排序', async function() {
+        //spec: sortInit 之 key 須在 keys 內(依文字比對, 數字與其文字視為同一欄)
+        for (let [keys, key] of [[[0, 1], '1'], [['0', '1'], 1]]) {
+            let label = `keys ${JSON.stringify(keys)}`
+            let ctx = await openPage(pageUrl('table.html', '?n=5'))
+            try {
+                let page = ctx.page
+                await page.evaluate(async ([keys, key]) => {
+                    window.__vm.opt = { keys, sortInit: { key, order: 'desc' }, rows: [['a', 2], ['b', 3], ['c', 1]] }
+                    await window.__vm.$nextTick()
+                    await window.__vm.$nextTick()
+                }, [keys, key])
+                let shown = async () => (await visibleRows(page)).map((v) => v.cells[0])
+                assert.deepStrictEqual((await headState(page)).map((h) => h.aria), ['none', 'descending'], label)
+                assert.deepStrictEqual(await shown(), ['b', 'a', 'c'], label)
+                await page.locator('#t .wst-scroller thead th:nth-child(2) button').click()
+                await parkMouse(page)
+                assert.deepStrictEqual((await headState(page)).map((h) => h.aria), ['none', 'none'], label)
+                assert.deepStrictEqual(await shown(), ['a', 'b', 'c'], label)
+                assertNoErrors(ctx)
+            }
+            finally {
+                await ctx.close()
+            }
+        }
+    })
+
     it('ES5 自訂比較函數與 auto: 引數 5 個、nodeA/nodeB 帶 data、isInverted 於降冪為 true; auto 依字串長度後 localeCompare', async function() {
         let rows = genRows(600)
         let byOctet = (a, b) => Number(a.ip.split('.').pop()) - Number(b.ip.split('.').pop())

@@ -134,11 +134,12 @@ export default {
 - `opt.defHeadSortMethod`、`opt.kpHeadSortMethod` 皆未給時為預設比較:全為數字或全為字串之欄同 ag-grid-community 31.3.4(`null` 與 `undefined` 最前,其餘以 `>`、`<` 比較,字串依字元碼).同一欄混有不同型別者,升冪之次序為 `null` 與 `undefined`、數字(含布林、`Date`,與可轉為數字之字串)、其餘字串、無法比較者(`NaN`、Symbol、無法轉為原始值之物件);結果與輸入次序無關,相同者維持原序.
 - 有無法比較之值,或自訂比較函數拋錯時,該次比較視為相同,於 console 提示一次,`opt.sortChange` 照常觸發.
 - `opt.kpHeadSort` 只決定能否點擊表頭排序:停用排序之欄仍可由 `opt.sortInit` 作為排序依據.
+- `opt.sortInit` 之 `key` 依文字比對 `opt.keys`,數字與其文字視為同一欄(例如 `keys` 為 `[1, 2]` 時給 `'2'` 即第 2 欄).
 - `opt.kpHeadHide` 只決定是否顯示:隱藏之欄仍可由 `opt.sortInit` 作為排序依據,亦仍參與 `filterall` 之比對.
 - `filterall` 逐欄比對 `opt.keys` 各欄(含隱藏之欄)之顯示文字,任一欄含整串文字者該列保留;區分大小寫,不以空白分割,不跨欄比對,`opt.keys` 以外之鍵不比對.有 `opt.kpCellFormat` 之欄以其結果比對(回傳 `null`、`undefined` 者為原值),物件與陣列以其 JSON 文字比對.可為字串或數字(以其文字比對);`''`、`null`、`undefined` 為不過濾,其他型別亦不過濾並依 `opt.debug` 提示.改變時捲回頂端.
 - 過濾時 `opt.kpCellFormat` 之函數對隱藏之欄亦呼叫,每次過濾每個儲存格至多一次,資料量大時請避免於函數內做耗時之計算;函數拋錯者該欄依原值比對,同顯示時於 console 提示一次.
-- 比對時讀取某列於 `opt.keys` 內之欄位即拋錯者維持全部列,於 console 提示一次.
-- 儲存格、排序、過濾、`opt.kpRowStyle` 與 `getNowData`、`getDisplayData` 以同一規則取欄位值:`opt.keys` 含 `Object.prototype` 之成員名(`'constructor'`、`'toString'`、`'__proto__'` 等)時只認列之自有欄位,不具者視為缺值.
+- 過濾時讀取某列之某欄即拋錯者,該列之該欄視為空文字,其餘欄與其他列照常比對;於 console 提示一次(每份 `opt` 一次,附欄位 key).
+- 儲存格、排序、過濾、`opt.kpRowStyle` 與 `getNowData`、`getDisplayData` 以同一規則取欄位值:`opt.keys` 之各項為字面鍵名,含 `.` 者(如 `'a.b'`)取列之同名欄位,不解析為巢狀路徑;`opt.keys` 含 `Object.prototype` 之成員名(`'constructor'`、`'toString'`、`'__proto__'` 等)時只認列之自有欄位,不具者視為缺值.
 
 ### 事件回呼
 
@@ -175,7 +176,7 @@ export default {
 
 ### 提示與診斷
 
-- `opt` 之無效值(型別不符、非有限數等)改用預設值,只在 `opt.debug` 恰為 `true` 時提示:經 wsemi `getOptReader`,有 `opt.funLog` 時以 `(msg, { fn, reason, key })` 呼叫,否則寫 `console.warn`;同一鍵每個行程只提示一次.`height`、`filterall` 之無效值亦同(訊息寫為 `opt.height`、`opt.filterall`).各 per-key 物件之值為 `null`、`undefined` 者視為未給,不提示.訊息只含固定詞彙,不含使用端之值與其鍵名.
+- `opt` 之無效值(型別不符、非有限數等)改用預設值,只在 `opt.debug` 恰為 `true` 時提示:經 wsemi `getOptReader`,有 `opt.funLog` 時以 `(msg, { fn, reason, key })` 呼叫,否則寫 `console.warn`;同一鍵每個行程只提示一次.`height`、`filterall` 之無效值亦同;兩者不是 `opt` 之鍵,訊息寫為 `invalid height: …`、`invalid filterall: …`.各 per-key 物件之值為 `null`、`undefined` 者視為未給,不提示.訊息只含固定詞彙,不含使用端之值與其鍵名.
 - `opt` 本身非一般物件、`opt.keys` 或 `opt.rows` 無效時,表格不更新(維持現況);`opt` 改為 `null`、`undefined` 時清空為空白之表格.
 - 診斷訊息(使用端函數拋錯、有無法比較之值、總高超過瀏覽器上限、容器高未受限)不須 `debug`,經 wsemi `getDiag` 輸出固定詞彙與欄位之鍵名,不輸出使用端之值、錯誤訊息原文與堆疊;`opt.logDetail` 為 `true` 時改輸出細節(遮罩後);有 `opt.funLog` 時以 `(label, safe, detail)` 呼叫而不寫 console.同一個 `funLog` 收以上兩種形狀.
 - `debug`、`logDetail`、`funLog` 只讀 `opt` 之自有屬性,於每次套用 `opt` 時讀取一次.
@@ -212,6 +213,13 @@ export default {
 | `pickRowsByKeys` | `getNowData`、`getDisplayData` 依欄位提取各列 |
 
 ## Breaking changes
+
+版本晚於 1.0.21:
+
+- **`opt.keys` 之各項一律為字面鍵名**:含 `.` 者(如 `'a.b'`)取列之同名欄位 `row['a.b']`,列無該欄位即為缺值;儲存格、`opt.kpCellFormat`、`opt.kpRowStyle`、排序、過濾與三個取數據之方法皆同,與 w-aggrid-vue 2.1.109 一致.原本列無同名欄位時解析為巢狀路徑(取 `row.a.b`;`'a[0]'` 亦同).要顯示巢狀之值者,請先於各列備妥該欄,例如 `row['a.b'] = row.a.b`.
+- **過濾時讀取欄位拋錯者只略過該欄**:該列之該欄視為空文字,其餘欄與其他列照常比對,提示附欄位 key.原本維持全部列,等同未過濾.無會拋錯之欄位(如拋錯之 getter)者不受影響.
+- **`height`、`filterall` 無效時之提示改用其本名**:為 `[w-smptable-vue] invalid height: …`、`invalid filterall: …`,`opt.funLog` 所收之 `key` 不變.原本寫為 `invalid opt.height: …`、`invalid opt.filterall: …`.比對訊息文字者請改用新字樣,或改以 `key` 判斷.
+- **`opt.sortInit` 之 `key` 改以文字比對**:`opt.keys` 為數字而 `key` 給其文字(或相反)者視為該欄而套用排序.原本視為無效而不排序.
 
 版本晚於 1.0.20:
 

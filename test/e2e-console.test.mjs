@@ -20,7 +20,7 @@ let WARN_LABELS = [
     `${PREFIX} invalid opt.sortChange: must be a function, using the default`,
 ]
 let KEYS_MSG = `${PREFIX} invalid opt.keys: must be a non-empty array of strings or numbers, ignored`
-let HEIGHT_MSG = `${PREFIX} invalid opt.height: must be a non-negative number or a valid CSS height, using default 300`
+let HEIGHT_MSG = `${PREFIX} invalid height: must be a non-negative number or a valid CSS height, using default 300`
 let LABEL_TOTAL_H = `${PREFIX} the total height of rows exceeds the browser limit, the rows beyond it can not be scrolled to`
 let LABEL_UNBOUNDED = `${PREFIX} the table height is not limited, all rows are rendered without virtual scrolling`
 let SAFE_KEYS = ['colKey', 'errType', 'errCode']

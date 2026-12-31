@@ -277,6 +277,64 @@ describe('e2e-empty', function() {
         }
     })
 
+    it('EM8 opt.keys 之項含 \'.\': 儲存格、kpCellFormat、kpRowStyle、點擊排序、過濾與三個方法皆取列之同名欄位, 不取巢狀值; 列只有巢狀值者視為缺值', async function() {
+        //spec: README〈排序與過濾〉: opt.keys 之各項為字面鍵名, 含 '.' 者取列之同名欄位, 不解析為巢狀路徑
+        let ctx = await openPage(pageUrl('table.html', '?n=5'))
+        try {
+            let page = ctx.page
+            await page.evaluate(async () => {
+                window.__seen = { fmt: [], row: [] }
+                window.__vm.opt = {
+                    keys: ['id', 'a.b', 'c.d'],
+                    kpCellFormat: {
+                        'c.d': (v) => {
+                            window.__seen.fmt.push(String(v))
+                            return 'F' + v
+                        },
+                    },
+                    kpRowStyle: {
+                        'a.b': (v) => {
+                            window.__seen.row.push(String(v))
+                            return v === undefined ? { color: 'rgb(1, 2, 3)' } : { color: 'rgb(4, 5, 6)' }
+                        },
+                    },
+                    rows: [
+                        { 'id': 'r0', 'a.b': 'own2', 'a': { b: 'nest1' }, 'c.d': 1, 'c': { d: 91 } },
+                        { 'id': 'r1', 'a': { b: 'nest2' }, 'c.d': 2, 'c': { d: 92 } },
+                        { 'id': 'r2', 'a.b': 'own1', 'a': { b: 'nest3' }, 'c.d': 3, 'c': { d: 93 } },
+                    ],
+                }
+                await window.__vm.$nextTick()
+                await window.__vm.$nextTick()
+            })
+            let cells = async () => (await visibleRows(page)).map((v) => v.cells)
+            let ids = () => page.evaluate(() => window.__vm.$refs.t.getNowData().map((r) => r.id))
+            //顯示、格式化、列樣式
+            assert.deepStrictEqual(await cells(), [['r0', 'own2', 'F1'], ['r1', '', 'F2'], ['r2', 'own1', 'F3']])
+            assert.deepStrictEqual(await page.evaluate(() => Array.from(document.querySelectorAll('#t .wst-row')).map((tr) => tr.style.color)), ['rgb(4, 5, 6)', 'rgb(1, 2, 3)', 'rgb(4, 5, 6)'])
+            let seen = await page.evaluate(() => window.__seen)
+            assert.deepStrictEqual([Array.from(new Set(seen.fmt)).sort(), Array.from(new Set(seen.row)).sort()], [['1', '2', '3'], ['own1', 'own2', 'undefined']])
+            //過濾: 同名欄位之文字命中, 巢狀值之文字不命中
+            for (let [s, exp] of [['own', ['r0', 'r2']], ['nest', []], ['F2', ['r1']], ['F9', []], ['', ['r0', 'r1', 'r2']]]) {
+                await typeFilter(page, s)
+                assert.deepStrictEqual(await ids(), exp, `filterall ${s}`)
+            }
+            //排序與方法: 缺值最前, 其餘依同名欄位; 結果之鍵為 keys 之原文字, 只有巢狀值者為 ''
+            await page.locator('#t .wst-scroller thead th:nth-child(2) button').click()
+            let r = await page.evaluate(() => {
+                let t = window.__vm.$refs.t
+                return { now: t.getNowData(), disp: t.getDisplayData(), keys: t.getDisplayDataKeys() }
+            })
+            let [d0, d1, d2] = [{ 'id': 'r0', 'a.b': 'own2', 'c.d': 1 }, { 'id': 'r1', 'a.b': '', 'c.d': 2 }, { 'id': 'r2', 'a.b': 'own1', 'c.d': 3 }]
+            assert.deepStrictEqual(r, { now: [d0, d1, d2], disp: [d1, d2, d0], keys: ['id', 'a.b', 'c.d'] })
+            assert.deepStrictEqual((await cells()).map((c) => c[0]), ['r1', 'r2', 'r0'])
+            assertNoErrors(ctx)
+        }
+        finally {
+            await ctx.close()
+        }
+    })
+
     it('EM7 隱藏欄之 kpCellFormat 於過濾時拋錯: 該欄依原值比對, 其他欄照常, 不中斷過濾; 每份 opt 提示一次並附欄位 key', async function() {
         //spec: 函數拋錯時比對之文字同畫面(用原值)並提示一次(README kpCellFormat); 隱藏欄不顯示亦不量測欄寬, 故提示只能出自過濾
         let ctx = await openPage(pageUrl('table.html', '?n=5'))

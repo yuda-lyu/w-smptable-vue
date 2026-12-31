@@ -593,7 +593,7 @@ describe('unit-normalizeOpt', function() {
         assert.strictEqual(normalizeOpt(base({ sortInit: new S() })).cfg.sortInit, null)
     })
 
-    it('NO19 per-key 物件: 各鍵只讀一次; 類別實例之 per-key 物件全取預設; per-key 物件自有之 debug 不使其項目提示', function() {
+    it('NO19 per-key 物件: 各鍵只讀一次, 不讀 keys 以外之鍵(含 debug); 類別實例之 per-key 物件全取預設; per-key 物件自有之 debug 不使其項目提示, 亦不讀其 funLog', function() {
         let counts = {}
         let map = new Proxy({ a: 'A', b: 'B' }, {
             getOwnPropertyDescriptor(t, k) {
@@ -603,7 +603,7 @@ describe('unit-normalizeOpt', function() {
         })
         let r = normalizeOpt(base({ kpHead: map }))
         assert.deepStrictEqual(r.cfg.kpHead, { a: 'A', b: 'B' })
-        assert.deepStrictEqual(counts, { a: 1, b: 1, debug: 1 })
+        assert.deepStrictEqual(counts, { a: 1, b: 1 })
         //類別實例(B5 之刻意差異: 同 V4, 非一般物件之 per-key 物件全取預設)
         class M {
             constructor() {
@@ -611,7 +611,7 @@ describe('unit-normalizeOpt', function() {
             }
         }
         assert.deepStrictEqual(normalizeOpt(base({ kpHead: new M(), kpHeadHide: new M() })).cfg.kpHead, { a: 'a', b: 'b' })
-        //per-key 物件自有 debug 為 true(欄位名恰為 debug): 讀其 funLog 一次(getOptReader 規則 3), 但不輸出提示; 提示只依 opt.debug
+        //per-key 物件自有 debug 為 true(欄位名恰為 debug): 其為欄位之設定而非診斷選項, 不讀不在 keys 內之 funLog; 提示只依 opt.debug
         let fl = 0
         let kp = { debug: true, x: {} }
         Object.defineProperty(kp, 'funLog', {
@@ -623,7 +623,7 @@ describe('unit-normalizeOpt', function() {
         })
         let { warns } = runSilent({ keys: ['debug', 'x'], rows: [], kpHead: kp })
         assert.deepStrictEqual(warns, [])
-        assert.strictEqual(fl, 1)
+        assert.strictEqual(fl, 0)
     })
 
     it('NO20 結果之 per-key 表以一般資料屬性寫入(可寫、可列舉、可設定, 鍵為 __proto__ 亦然); status 非 ok 時 cfg 為 null', function() {
@@ -665,8 +665,8 @@ describe('unit-normalizeOpt', function() {
         assert.deepStrictEqual(msgs, [])
     })
 
-    it('NO22 於入口依序預讀(快照): opt 依 OPT_KEYS 之序讀完才讀 debug; 各 per-key 物件之鍵亦先於其 debug 讀取', function() {
-        //spec: normalizeOpt 之 OPT_KEYS「於入口依序預讀」與 getOptReader 規則 3(keys 之各鍵於呼叫時依序預讀, 順序為 keys、debug、funLog)
+    it('NO22 於入口依序預讀(快照): opt 依 OPT_KEYS 之序讀完才讀 debug; 各 per-key 物件只讀其項目, 不讀 debug、funLog', function() {
+        //spec: normalizeOpt 之 OPT_KEYS「於入口依序預讀」與 getOptReader 規則 3(keys 之各鍵於呼叫時依序預讀, 順序為 keys、debug、funLog)、規則 27(內層物件不讀 debug、funLog)
         let log = []
         let spy = (name, t) => new Proxy(t, {
             getOwnPropertyDescriptor(o, k) {
@@ -697,20 +697,17 @@ describe('unit-normalizeOpt', function() {
             'rowHeight', 'rowBuffer', 'defHeadSortingOrder', 'kpHeadSortingOrder', 'sortInit', 'sortChange',
             'logDetail', 'funLog', 'debug',
         ])
-        let lastIsDebug = (name, ks) => {
-            let s = of(name)
-            assert.strictEqual(s[s.length - 1], 'debug', `${name}: ${JSON.stringify(s)}`)
-            assert.strictEqual(s.indexOf('debug'), s.length - 1, `${name}: debug 只讀一次且最後讀`)
-            for (let k of ks) {
-                assert.ok(s.indexOf(k) >= 0, `${name}.${k} 已讀`)
-            }
+        //以鍵列舉者(kpRowStyle、localeText)另因列舉而取得描述子, 故只比對讀到之鍵
+        for (let [name, ks] of [
+            ['kpHead', ['a', 'b']],
+            ['kpHeadWidth', ['a', 'b']],
+            ['kpCellExtraWidth', ['a', 'b']],
+            ['kpRowStyle', ['a', 'b']],
+            ['localeText', ['noRowsToShow', 'noRowsToShowFiltered']],
+            ['sortInit', ['key', 'order']],
+        ]) {
+            assert.deepStrictEqual(Array.from(new Set(of(name))), ks, name)
         }
-        lastIsDebug('kpHead', ['a', 'b'])
-        lastIsDebug('kpHeadWidth', ['a', 'b'])
-        lastIsDebug('kpCellExtraWidth', ['a', 'b'])
-        lastIsDebug('kpRowStyle', ['a', 'b'])
-        lastIsDebug('localeText', ['noRowsToShow', 'noRowsToShowFiltered'])
-        lastIsDebug('sortInit', ['key', 'order'])
     })
 
     it('NO23 對齊之 per-key 值: 列舉之首項 \'left\' 有效(不落回 def*AlignH)', function() {
@@ -737,14 +734,19 @@ describe('unit-normalizeOpt', function() {
         assert.deepStrictEqual(msgs, [`${P} invalid opt.defHeadSortMethod: must be a function or a non-empty string, using default null`])
     })
 
-    it('NO25 回傳之 warn 為同一讀取器之出口: debug 時提示元件之 height 一次, 再呼叫不重複; 未給 debug 不提示', function() {
-        //spec: R10 元件之 height 之無效值沿用同一次讀取之 warn(同出口、同去重); K3 只在 opt.debug 為 true 時提示
+    it('NO25 回傳之 warn 為同一讀取器之出口: debug 時提示元件之 height、filterall 各一次, 名稱不帶 opt., 再呼叫不重複; 未給 debug 不提示', function() {
+        //spec: R10 元件之 height、filterall 之無效值沿用同一次讀取之 warn(同出口、同去重), 兩者為 prop 而非 opt 之鍵, 訊息寫為 height、filterall; K3 只在 opt.debug 為 true 時提示
         let { r, logs } = runDebug(base())
         assert.strictEqual(typeof r.warn, 'function')
-        r.warn('height', 'a non-negative number or a valid CSS height', '300')
-        r.warn('height', 'a non-negative number or a valid CSS height', '300')
-        assert.deepStrictEqual(logs.map((a) => a[0]), [`${P} invalid opt.height: must be a non-negative number or a valid CSS height, using default 300`])
-        assert.strictEqual(logs[0][1].key, 'height')
+        for (let i = 0; i < 2; i++) {
+            r.warn('height', 'a non-negative number or a valid CSS height', '300')
+            r.warn('filterall', 'a string or a number', '\'\'')
+        }
+        assert.deepStrictEqual(logs.map((a) => a[0]), [
+            `${P} invalid height: must be a non-negative number or a valid CSS height, using default 300`,
+            `${P} invalid filterall: must be a string or a number, using default ''`,
+        ])
+        assert.deepStrictEqual(logs.map((a) => a[1].key), ['height', 'filterall'])
         let s = runSilent(base())
         s.r.warn('height', 'a non-negative number or a valid CSS height', '300')
         assert.deepStrictEqual(s.warns, [])
@@ -804,6 +806,53 @@ describe('unit-normalizeOpt', function() {
         let { r, msgs } = runDebug(base({ sortInit: { key: 'a', order: 'up' } }))
         assert.strictEqual(r.cfg.sortInit, null)
         assert.strictEqual(msgs.length, 1)
+    })
+
+    it('NO33 sortInit 之 key 依文字比對 keys: 數字與其文字視為同一欄, 結果取 keys 內之值; 型別與文字皆同者優先; 文字不同或非字串數字者無效', function() {
+        //spec: README sortInit: key 須在 opt.keys 內(依文字比對, 數字與其文字視為同一欄), 同各 per-key 設定
+        let msg = `${P} invalid opt.sortInit: must be an object with key in opt.keys and order 'asc' or 'desc', using default null`
+        for (let [keys, key, exp] of [
+            [[1, 2], '1', 1], [[1, 2], '2', 2], [['1', '2'], 2, '2'], [[1, 2], 2, 2], [['a', ''], '', ''],
+            [[1, '1'], '1', '1'], [['1', 1], 1, 1], //兩者皆在 keys 內: 取型別亦同者
+            [[1, 2], '3', null], [[1, 2], '01', null], [['a', 'b'], 'A', null],
+            [['a', 'null', 'true', 'x'], ['a'], null], [['a', 'true'], true, null], [['a', 'Symbol(a)'], Symbol('a'), null], [['a', 'undefined'], undefined, null],
+        ]) {
+            let { r, msgs } = runDebug({ keys, rows: [], sortInit: { key, order: 'desc' } })
+            let label = `keys ${JSON.stringify(keys)}, key ${String(key)}`
+            assert.deepStrictEqual(r.cfg.sortInit, exp === null ? null : { key: exp, order: 'desc' }, label)
+            assert.deepStrictEqual(msgs, exp === null ? [msg] : [], label)
+        }
+    })
+
+    it('NO34 欄位 key 為 debug、funLog 者同其他欄位: 各 per-key 選項之值照用(含值為 true、函數者), 該函數不被當成輸出函數呼叫', function() {
+        //spec: R10 per-key 物件之鍵為欄位 key 等資料, 不是診斷選項; 提示只依 opt 自有之 debug、funLog
+        let n = 0
+        let f = () => {
+            n++
+            return {}
+        }
+        let kp = (a, b, c) => ({ debug: a, funLog: b, x: c })
+        let { r, msgs } = runDebug({
+            keys: ['debug', 'funLog', 'x'],
+            rows: [],
+            kpHead: kp('D', 'F', {}),
+            kpHeadHide: kp(true, false, 'bad'),
+            kpHeadSort: kp(true, false, null),
+            kpHeadWidth: kp('90', 80, 'bad'),
+            kpRowStyle: kp(f, f, 1),
+            kpColStyle: kp(f, f, 1),
+            kpCellFormat: kp(f, f, 1),
+            localeText: { debug: 'd', funLog: 'l', noRowsToShow: 1 },
+        })
+        assert.deepStrictEqual(r.cfg.kpHead, { debug: 'D', funLog: 'F', x: 'x' })
+        assert.deepStrictEqual(r.cfg.kpHeadHide, { debug: true, funLog: false, x: false })
+        assert.deepStrictEqual(r.cfg.kpHeadSort, { debug: true, funLog: false, x: true })
+        assert.deepStrictEqual(r.cfg.kpHeadWidth, { debug: 90, funLog: 80, x: undefined })
+        assert.deepStrictEqual(r.cfg.kpRowStyle.map((o) => [o.key, o.fun === f]), [['debug', true], ['funLog', true]])
+        assert.deepStrictEqual([r.cfg.kpColStyle, r.cfg.kpCellFormat], [{ debug: f, funLog: f, x: null }, { debug: f, funLog: f, x: null }])
+        assert.deepStrictEqual(r.cfg.localeText, { debug: 'd', funLog: 'l' })
+        assert.strictEqual(n, 0)
+        assert.strictEqual(msgs.length, 7, '各無效項經 opt.funLog 提示一次')
     })
 
     it('NO29 kpCellExtraWidth 為非負有限數(數字或十進位數字字串): 未給取 0; 有效者取 Number 之值; 無效者取 0 並於 debug 時提示一次(固定詞彙, 不含值)', function() {
