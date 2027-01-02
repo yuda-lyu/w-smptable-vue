@@ -214,6 +214,10 @@ export default {
 
 ## Breaking changes
 
+版本晚於 1.0.22:
+
+- **`opt.kpRowStyle` 任一函數拋錯時,該列不套用任何 key 之樣式**:其餘各列照常套用,提示仍為一次,文字改為 `[w-smptable-vue] opt.kpRowStyle function threw, no style is applied to the row`,與 w-aggrid-vue 一致.原本只略過拋錯之該 key,該列仍套用其餘 key 之樣式,提示文字為 `… function threw, the style is ignored`.要在某 key 無法判斷時保留其餘樣式者,請於該函數內自行處理錯誤並回傳空物件;比對提示文字者請改用新字樣.
+
 版本晚於 1.0.21:
 
 - **`opt.keys` 之各項一律為字面鍵名**:含 `.` 者(如 `'a.b'`)取列之同名欄位 `row['a.b']`,列無該欄位即為缺值;儲存格、`opt.kpCellFormat`、`opt.kpRowStyle`、排序、過濾與三個取數據之方法皆同,與 w-aggrid-vue 2.1.109 一致.原本列無同名欄位時解析為巢狀路徑(取 `row.a.b`;`'a[0]'` 亦同).要顯示巢狀之值者,請先於各列備妥該欄,例如 `row['a.b'] = row.a.b`.

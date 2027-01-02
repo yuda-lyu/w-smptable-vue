@@ -1,11 +1,11 @@
 {
   "name": "w-smptable-vue",
-  "version": "1.0.22",
+  "version": "1.0.23",
   "description": "以虛擬捲動呈現全部資料列並可排序之輕量Vue2表格元件",
   "main": "dist/w-smptable-vue.umd.js",
   "dependencies": {
-    "w-component-vue": "^2.5.129",
-    "wsemi": "^1.9.135"
+    "w-component-vue": "^2.5.130",
+    "wsemi": "^1.9.137"
   },
   "devDependencies": {
     "@vue/cli-plugin-babel": "^5.0.8",
@@ -19,9 +19,9 @@
     "eslint-plugin-promise": "^6.1.1",
     "eslint-plugin-vue": "^9.10.0",
     "vue": "^2.7.16",
-    "w-aggrid-vue": "^2.1.109",
-    "w-package-tools": "^1.1.50",
-    "w-package-tools-e2e": "^1.0.107"
+    "w-aggrid-vue": "^2.1.111",
+    "w-package-tools": "^1.1.51",
+    "w-package-tools-e2e": "^1.0.109"
   },
   "scripts": {
     "serve": "vue-cli-service serve",

@@ -273,7 +273,7 @@ let STYLE_POINTER = { cursor: 'pointer' }
  * @vue-prop {Object} [opt.sortInit=null] 輸入初始排序物件，格式為{ key, order }，只讀其自有屬性，key須在keys內(依文字比對，數字與其文字視為同一欄)，order為'asc'或'desc'，於首次給予或其key、order改變時套用，預設為null；無效時視為未給(本元件新增之鍵)
  * @vue-prop {Function} [opt.sortChange=()=>{}] 輸入點擊表頭改變排序之觸發事件，傳入{ key, order }，order為'asc'、'desc'或null(不排序)，於顯示列重新排序之後觸發(有無法比較之值時亦觸發)，預設為()=>{}(本元件新增之鍵)；函數拋錯時同rowClick
  * @vue-prop {Object} [opt.kpHeadHide={}] 輸入key對應head是否隱藏物件，值須為布林，預設各key值為false；隱藏之欄仍可由sortInit作為排序依據，亦仍參與filterall之比對
- * @vue-prop {Object} [opt.kpRowStyle={}] 輸入key對應row style之物件，可設定各key欄之函數，函數給予該列該key之值，需回傳row style物件，多個key之結果依序合併，預設各key值為undefined
+ * @vue-prop {Object} [opt.kpRowStyle={}] 輸入key對應row style之物件，可設定各key欄之函數，函數給予該列該key之值，需回傳row style物件，多個key之結果依序合併；任一函數拋錯時該列不套用任何key之樣式，其餘各列照常套用，並於console提示一次(不含錯誤文字)，預設各key值為undefined
  * @vue-prop {Object} [opt.kpColStyle={}] 輸入key對應col style之物件，可設定各key欄之函數(無引數)，回傳之style合併於該欄各儲存格，預設各key值為undefined；不宜改變高度與上下內距，以免列高不固定。欄寬量測時該欄之儲存格同樣帶此style(寫法與顯示時相同，由Vue處理)，故字級、字距、字重、字型、大小寫轉換等改變文字寬度之style計入欄寬(只改文字色、底色者與未給相同)；量測於每次套用opt時進行一次，網頁字型於其後載入完成(document.fonts之loadingdone)時再量一次，函數回傳值於其後改變則不重新量測(須重新給予opt)；函數於每次重建各欄時供顯示用者每欄呼叫一次，未給kpHeadWidth之欄量測時另呼叫一次，與列數及捲動無關；內距、邊框、寬度等盒模型style不計入欄寬(須以kpCellExtraWidth補足)，transform、scale、rotate於量測時略過；函數拋錯或回傳非物件(字串、null、陣列等)時視為未給(拋錯於console提示一次，不含錯誤文字)
  * @vue-prop {String} [opt.defCellAlignH='center'] 輸入cell預設之左右對齊字串，可選'left'、'center'、'right'，預設為'center'
  * @vue-prop {Object} [opt.kpCellAlignH={}] 輸入key對應cell之左右對齊字串物件，預設各key值為defCellAlignH，值無效時用defCellAlignH
@@ -1191,16 +1191,23 @@ export default {
                 style = merge(style, STYLE_POINTER)
             }
             if (cfg) {
+                //任一函數拋錯者該列不套kpRowStyle之任何樣式(同w-aggrid-vue), 其餘各列不受影響
+                let styleFuns = merge({}, style)
+                let bThrew = false
                 for (let rs of cfg.kpRowStyle) {
                     try {
                         let s = rs.fun(getRowValue(r, rs.key))
                         if (isobj(s)) {
-                            style = merge(style, s)
+                            styleFuns = merge(styleFuns, s)
                         }
                     }
                     catch (err) {
-                        vo.logErrOnce('[w-smptable-vue] opt.kpRowStyle function threw, the style is ignored', err, { colKey: rs.key })
+                        bThrew = true
+                        vo.logErrOnce('[w-smptable-vue] opt.kpRowStyle function threw, no style is applied to the row', err, { colKey: rs.key })
                     }
+                }
+                if (!bThrew) {
+                    style = styleFuns
                 }
             }
             style.height = `${vo.rowHeight}px`

@@ -1,6 +1,6 @@
 //e2e: 對齊、列與欄之樣式、元件高度
 //spec: 元件 JSDoc(README 之 API 一覽): defHeadAlignH、kpHeadAlignH、defCellAlignH、kpCellAlignH 預設 'center', 值為 'left'、'center'、'right';
-//      kpRowStyle 之函數給予該列該 key 之值, 回傳之 style 合併於該列; kpColStyle 之函數(無引數)回傳之 style 合併於該欄各儲存格; height 預設 300, 數字為 px, 另收 CSS 字串
+//      kpRowStyle 之函數給予該列該 key 之值, 回傳之 style 合併於該列, 任一函數拋錯時該列不套用任何樣式; kpColStyle 之函數(無引數)回傳之 style 合併於該欄各儲存格; height 預設 300, 數字為 px, 另收 CSS 字串
 import assert from 'assert'
 import { PNG } from 'pngjs'
 import { LAUNCH_HOOK_TIMEOUT_MS } from './tools/e2eLib.mjs'
@@ -9,6 +9,7 @@ import { pageUrl, openPage, ensureBrowser, assertNoErrors, wheelTo, parkMouse, t
 
 let ROW_BG = [255, 230, 200] //宿主頁 p=style 之 kpRowStyle(cnt >= 500 之列)
 let COL_COLOR = 'rgb(0, 0, 255)' //宿主頁 p=style 之 kpColStyle(name 欄)
+let KPROW_MSG = '[w-smptable-vue] opt.kpRowStyle function threw, no style is applied to the row'
 
 
 //alignGeom, 各欄表頭內容(按鈕或靜態標籤)與第一個可視列之儲存格文字, 相對於其所在格之內容框(扣除邊框與內距)之位置
@@ -163,6 +164,67 @@ describe('e2e-style', function() {
         }
         finally {
             await ctx.close()
+        }
+    })
+
+    it('ST4 kpRowStyle 任一函數拋錯: 該列不套用任何 key 之樣式(不論拋錯者在前或在後), 其餘各列照常; 可點擊之游標與列高不受影響; 提示一次, console 不含錯誤文字', async function() {
+        //spec: opt.kpRowStyle JSDoc: 任一函數拋錯時該列不套用任何 key 之樣式, 其餘各列照常套用, 並於 console 提示一次(不含錯誤文字)
+        for (let log of [true, false]) {
+            let ctx = await openPage(pageUrl('table.html', '?n=5'))
+            try {
+                let rows = await ctx.page.evaluate(async (log) => {
+                    window.__diag = []
+                    let opt = {
+                        keys: ['a', 'b'],
+                        rowClick: () => {},
+                        kpRowStyle: {
+                            a: (v) => {
+                                if (v === 'bad-first') {
+                                    throw new Error('CANARY first')
+                                }
+                                return { color: 'rgb(1, 2, 3)', height: '99px' }
+                            },
+                            b: (v) => {
+                                if (v === 'bad-last') {
+                                    throw new Error('CANARY last')
+                                }
+                                return { backgroundColor: 'rgb(4, 5, 6)' }
+                            },
+                        },
+                        rows: [{ a: 'x', b: 'x' }, { a: 'bad-first', b: 'x' }, { a: 'x', b: 'bad-last' }, { a: 'y', b: 'y' }],
+                    }
+                    if (log) {
+                        opt.funLog = (label, safe, detail) => window.__diag.push({ label, safe, msg: detail && detail.message })
+                    }
+                    window.__vm.opt = opt
+                    await window.__vm.$nextTick()
+                    await window.__vm.$nextTick()
+                    return Array.from(document.querySelectorAll('#t .wst-row')).map((tr) => ({
+                        color: tr.style.color,
+                        bg: tr.style.backgroundColor,
+                        cursor: tr.style.cursor,
+                        h: tr.getBoundingClientRect().height,
+                    }))
+                }, log)
+                let styled = { color: 'rgb(1, 2, 3)', bg: 'rgb(4, 5, 6)', cursor: 'pointer', h: 34 }
+                let plain = { color: '', bg: '', cursor: 'pointer', h: 34 }
+                assert.deepStrictEqual(rows, [styled, plain, plain, styled], `各列之樣式(funLog ${log})`)
+                let diag = await ctx.page.evaluate(() => window.__diag)
+                let all = await ctx.cap.items()
+                let own = all.filter((m) => String(m.args[0]).startsWith('[w-smptable-vue]'))
+                if (log) {
+                    assert.deepStrictEqual(diag.map((d) => [d.label, d.safe.colKey, d.safe.errType]), [[KPROW_MSG, 'a', 'Error']], '經 funLog 提示一次')
+                    assert.strictEqual(own.length, 0, '給 funLog 時不寫 console')
+                }
+                else {
+                    assert.deepStrictEqual(own.map((m) => m.args[0]), [KPROW_MSG], '於 console 提示一次')
+                    assert.ok(!JSON.stringify(all).includes('CANARY'), 'console 不含錯誤文字')
+                }
+                assertNoErrors(ctx)
+            }
+            finally {
+                await ctx.close()
+            }
         }
     })
 

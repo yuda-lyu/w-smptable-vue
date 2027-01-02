@@ -28,14 +28,13 @@
 | 診斷輸出(每次套用以快照建一次 getDiag;logDetail、funLog 只取自有) | 完成 | R10 | e2e-console EC3～EC5、EC9、EC10、e2e-recalc RC13 |
 | 與 w-aggrid-vue 之結果相同(同一份 opt;例外見 R11;oracle 為 devDependencies 之版本,現為 2.1.109) | 完成 | R11 | e2e-compat EC-A1～EC-A6 |
 | 範例(src/App*.vue;千分位用 wsemi cfinancial) | 完成 | R12 | unit-appExamples AE1 |
-| 對齊(表頭、儲存格)、kpRowStyle、kpColStyle | 完成 | R13 | e2e-style ST1、ST2 |
+| 對齊(表頭、儲存格)、kpRowStyle(任一函數拋錯時整列不套樣式;晚於 1.0.22)、kpColStyle | 完成 | R13 | e2e-style ST1、ST2、ST4、unit-sharedFuncs SF6 |
 | height(px、CSS.supports 之字串、無效時 300 並提示);容器高未受限之提示;總高超限之提示(以實得高度判定) | 完成 | R13 | e2e-style ST3、e2e-console EC6～EC8、e2e-recalc RC8、RC8b、RC9 |
 
 ## 已知缺口與待辦
 
 - 元素高度上限(Chromium 實測表格至多 33,554,432 px)使列高 34 px 時約 98 萬列以上捲不到:已提示一次,未以分段捲動等方式解決.
 - filterall 對給有 `kpCellFormat` 之欄逐列呼叫其函數(1 萬列、10 欄、皆不命中時約 17 毫秒,改前約 2 毫秒;該函數耗時者依其耗時增加).
-- 待做(2027-01-01 裁定):`kpRowStyle` 任一函數拋錯時整列不套樣式,與 w-aggrid-vue 一致;目前只略過該鍵.
 - 列之欄位讀取拋錯時,只有 filterall 有處置(該欄視為空文字並提示,R5);顯示、排序與兩個取列之方法(先深拷貝全列)對此類列未另設保護.
 - 未支援 w-aggrid-vue 之過濾器、編輯、核選、拖曳、固定欄、置頂置底列、欄合併、貼上、上傳下載、`cell-tooltip` slot、getApi(`head-tooltip` 已支援,見 R17;差異:本元件取其文字設為原生 `title`,不顯示 HTML 提示框).
 - 欄寬量測之限制(R15,README 載明):儲存格盒模型(padding、border、margin、width)與 `display`、`cell-render` 於文字外另繪之內容(以 `kpCellExtraWidth` 補)、量測後才改變之 `kpColStyle` 回傳值皆不計入,不重新量測;以 `FontFace` 載入後才加入 `document.fonts` 之字型瀏覽器不發載入完成事件,亦不重新量測.
@@ -45,6 +44,7 @@
 
 ## 最近一次驗證
 
+- 2027-01-02(ag2116:`kpRowStyle` 任一函數拋錯時整列不套樣式;R13;晚於 1.0.22):全套 `npm test`(parallel)`201 passing`、0 failing、0 pending;eslint(本輪改動之檔)0 problems.改前產物:e2e-style ST4 轉紅;另以 2 版改壞皆轉紅.變異檢查(unit-sharedFuncs)13 個:殺 12、1 個等價(規則帳本〈變異〉).相依:w-component-vue 2.5.130、wsemi 1.9.137.`dist` 未重建,仍為改前之內容.
 - 2027-01-01(ag2014:欄位取值與選項提示統一;R4、R5、R6、R10、R14;晚於 1.0.21):全套 `npm test`(parallel)`199 passing`、0 failing、0 pending;eslint(`src`、`test`、`toolg`)0 problems.改前版:unit 7 案、e2e 5 案轉紅;另以 11 版逐項改回舊寫法,皆轉紅.變異檢查(只用單元檔)76 個:殺 74(其中 8 個補 SF5 後轉殺)、2 個等價(規則帳本〈變異〉).相依:w-component-vue 2.5.129、wsemi 1.9.135(devDependencies:w-aggrid-vue 2.1.109、w-package-tools-e2e 1.0.107).`dist` 未重建,仍為改前之內容.
 - 2026-12-30(st1822 第二輪:過濾範圍與取值統一;R5、R6、R9、R14;晚於 1.0.20):全套 `npm test`(parallel)`194 passing`、0 failing、0 pending;eslint 0 problems.改前版:unit 4 案、e2e 8 案轉紅;7 項逐項改回皆轉紅.變異檢查:兩輪合計無未跑者,存活者皆已處置(規則帳本〈變異〉).新舊對拍 78 頁、1,869 步,只有 keys 含 `__proto__` 而列不具該欄位之 1 頁不同(刻意;工具先以 4 種植入差異驗過).相依:w-component-vue 2.5.127、wsemi 1.9.132(devDependencies:w-aggrid-vue 2.1.109).`dist` 未重建,仍為改前之內容.
 - 2026-12-30(st1822 首輪:外審 29 條之修正;R2、R4、R5、R7、R10、R13、R15;晚於 1.0.20):全套 `npm test`(parallel)`186 passing`、0 failing、0 pending;其前一次 EC-A2 於整機 CPU 滿載時等待逾時(185 passing),單跑即過,未放寬時限.改前版:e2e 20 案、unit 12 案轉紅,其後新增或增補之 5 案亦紅;24 項修正逐一改回皆轉紅.有效輸入之新舊對拍 78 頁、1,869 步無差異(對拍工具先以 3 種植入差異驗過).eslint 0 problems.相依:w-component-vue 2.5.127、wsemi 1.9.131(devDependencies:w-aggrid-vue 2.1.108).`dist` 未重建,仍為改前之內容.變異檢查見規則帳本〈變異〉.

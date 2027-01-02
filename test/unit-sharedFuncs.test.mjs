@@ -227,4 +227,43 @@ describe('unit-sharedFuncs', function() {
         assert.deepStrictEqual(inds('No.4'), [3])
     })
 
+    it('SF6 getRowStyle: 各 key 之 kpRowStyle 函數收該列該 key 之值, 結果依序合併; 任一函數拋錯時該列不套任何 key 之樣式, 提示載明欄位而不含錯誤文字; 可點擊之游標與列高不受影響', async function() {
+        //spec(README): opt.kpRowStyle「多個 key 之結果依序合併；任一函數拋錯時該列不套用任何 key 之樣式，其餘各列照常套用，並於 console 提示一次(不含錯誤文字)」
+        let { methods } = await loadComponent()
+        let logs = []
+        let { logErrOnce, getRowStyle } = methods
+        let genVo = (cfg) => ({ rowHeight: 34, logErrOnce, $_st: { cfg, logged: {}, diag: getDiag({ funLog: (...args) => logs.push(args) }, { safeKeys: ['colKey'] }) } })
+        let thr = (v) => {
+            if (v === 'bad') {
+                throw new RangeError('CANARY')
+            }
+        }
+        let kpRowStyle = [
+            { key: 'a', fun: (v) => thr(v) ?? { color: `c-${v}`, width: 'a' } },
+            { key: 'b', fun: (v) => thr(v) ?? { background: `b-${v}`, width: 'b', height: '99px' } },
+            { key: 'c', fun: () => 'color: red' },
+        ]
+        let plain = { cursor: 'pointer', height: '34px' }
+        let vo = genVo({ tableClickEnable: true, kpRowStyle })
+        let style = (r, v = vo) => getRowStyle.call(v, r)
+
+        //依序合併, 後者覆蓋前者; 回傳非物件者略過; 列高恆為元件所定
+        assert.deepStrictEqual(style({ a: 1, b: 2 }), { ...plain, color: 'c-1', width: 'b', background: 'b-2' })
+        assert.strictEqual(logs.length, 0)
+
+        //拋錯者在後、在前: 該列皆不套用任何 key 之樣式
+        assert.deepStrictEqual(style({ a: 1, b: 'bad' }), plain)
+        assert.deepStrictEqual(style({ a: 'bad', b: 2 }), plain)
+        assert.deepStrictEqual(style({ a: 3, b: 4 }), { ...plain, color: 'c-3', width: 'b', background: 'b-4' }, '其餘各列照常')
+        assert.strictEqual(logs.length, 1, '提示一次')
+        assert.strictEqual(logs[0][0], '[w-smptable-vue] opt.kpRowStyle function threw, no style is applied to the row')
+        assert.deepStrictEqual(logs[0][1], { colKey: 'b', errType: 'RangeError' })
+        assert.strictEqual(logs[0][2].message, 'CANARY', '原錯誤由 funLog 取得')
+
+        //不可點擊者沒有游標; 共用之樣式物件不被改寫; 尚無設定者只有列高
+        assert.deepStrictEqual(style({ a: 1, b: 'bad' }, genVo({ tableClickEnable: false, kpRowStyle })), { height: '34px' })
+        assert.deepStrictEqual(style({}, genVo({ tableClickEnable: true, kpRowStyle: [] })), plain)
+        assert.deepStrictEqual(style({}, genVo(null)), { height: '34px' })
+    })
+
 })
